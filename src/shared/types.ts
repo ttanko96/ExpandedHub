@@ -70,7 +70,7 @@ export interface BuiltWith {
   addons: Record<string, string>
 }
 
-export type VersionSource = 'hub' | 'marker' | 'file' | 'git' | 'unknown'
+export type VersionSource = 'hub' | 'marker' | 'file' | 'git' | 'folder' | 'unknown'
 
 /** One release in a What's new window. */
 export interface ChangelogRelease {
@@ -193,6 +193,8 @@ export interface AppSettings {
     installs: string
     temp: string
     buildEnv: string
+    /** Where Android APKs are made (`${apkOutput}` in a project's run arguments). */
+    apkOutput: string
   }
   advanced: {
     debug: boolean

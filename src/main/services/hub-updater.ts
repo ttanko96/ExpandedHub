@@ -23,15 +23,32 @@ interface GhRelease {
   assets: { name: string; size: number; browser_download_url: string }[]
 }
 
-/** The NSIS installer electron-builder makes (`ExpandedHub-Setup-<version>.exe`). */
-export function pickInstaller(assets: GhRelease['assets']): GhRelease['assets'][number] | null {
+/**
+ * The release file that updates this copy: on Windows the NSIS installer
+ * electron-builder makes (`ExpandedHub-Setup-<version>.exe`), on Linux the
+ * AppImage (`ExpandedHub-<version>-x86_64.AppImage`, of this machine's architecture).
+ */
+export function pickInstaller(
+  assets: GhRelease['assets'],
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch
+): GhRelease['assets'][number] | null {
+  if (platform === 'linux') {
+    const images = assets.filter((a) => /^ExpandedHub-.*\.AppImage$/i.test(a.name))
+    const tag = arch === 'arm64' ? /arm64|aarch64/i : /x86_64|amd64|x64/i
+    return images.find((a) => tag.test(a.name)) ?? (arch === 'x64' ? images.find((a) => !/arm64|aarch64/i.test(a.name)) : undefined) ?? null
+  }
   return assets.find((a) => /^ExpandedHub-Setup-.*\.exe$/i.test(a.name)) ?? null
 }
+
+/** The AppImage this copy runs from (its runtime sets `APPIMAGE`), or null. */
+const appImage = (): string | null => (process.platform === 'linux' && app.isPackaged && process.env.APPIMAGE ? process.env.APPIMAGE : null)
 
 /**
  * Keeps ExpandedHub itself up to date from its GitHub releases. Installed copies
  * (NSIS) download the new installer and run it silently, which replaces the app
- * and starts it again; other copies (dev build, unpacked zip) open the release page.
+ * and starts it again; on Linux the AppImage replaces itself with the new one and
+ * starts it; other copies (dev build, unpacked zip) open the release page.
  */
 export class HubUpdater {
   private state: HubUpdateState = {
@@ -73,8 +90,9 @@ export class HubUpdater {
     this.listeners.forEach((l) => l(this.state))
   }
 
-  /** Installed by the NSIS setup (it leaves its uninstaller next to the executable). */
+  /** Installed by the NSIS setup (it leaves its uninstaller next to the executable), or run as an AppImage. */
   private isInstalledCopy(): boolean {
+    if (appImage()) return true
     if (!app.isPackaged || process.platform !== 'win32') return false
     const dir = dirname(process.execPath)
     return existsSync(join(dir, `Uninstall ${app.getName()}.exe`))
@@ -176,8 +194,10 @@ export class HubUpdater {
       return
     }
 
-    const dir = join(app.getPath('temp'), 'ExpandedHub-update')
-    const file = join(dir, basename(this.installer.name))
+    // An AppImage is downloaded beside itself, so the new one takes its place in one rename.
+    const image = appImage()
+    const dir = image ? dirname(image) : join(app.getPath('temp'), 'ExpandedHub-update')
+    const file = image ? `${image}.update` : join(dir, basename(this.installer.name))
     const part = `${file}.part`
     this.set({ status: 'downloading', progress: 0, error: null })
     try {
@@ -206,6 +226,23 @@ export class HubUpdater {
     }
 
     this.set({ status: 'installing', progress: 1 })
+    if (image) {
+      log('info', `Replacing ${image} with ExpandedHub ${this.state.latest.version}`)
+      try {
+        await fs.chmod(file, 0o755)
+        await fs.rename(file, image)
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err)
+        log('error', 'Could not replace the AppImage', err)
+        await fs.rm(file, { force: true })
+        this.set({ status: 'available', progress: null, error: `Could not replace ${basename(image)}: ${message}` })
+        return
+      }
+      // Started once this copy has quit (and let go of the single-instance lock).
+      app.relaunch({ execPath: image, args: process.argv.slice(1) })
+      app.quit()
+      return
+    }
     log('info', `Running ${file} to update ExpandedHub to ${this.state.latest.version}`)
     // electron-builder's NSIS: /S installs silently into the existing folder,
     // --updated keeps settings, --force-run starts the new version afterwards.

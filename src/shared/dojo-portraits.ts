@@ -67,8 +67,21 @@ export const TMST_PORTRAIT_FILES: Record<string, string> = {
   'dr-b': 'drb.png'
 }
 
+/**
+ * The Tekken 5 DR characters of Tekken 3 Expanded's DR Content add-on have no portrait file of their own:
+ * their portrait is the first image of their interface pack (tools/psp/dr_ui.py, <Radical>-DR-ui.jui),
+ * read with `juiPortrait`. Under `mods/` like `PORTRAIT_FILES`.
+ */
+export const JUI_PORTRAIT_FILES: Record<string, string> = {
+  'devil-jin': 'ttt1/DevilJin-DR-ui.jui'
+}
+
 /** Every fighter the Dojo can show a portrait of. */
-export const PORTRAIT_FIGHTERS = new Set([...Object.keys(PORTRAIT_FILES), ...Object.keys(TMST_PORTRAIT_FILES)])
+export const PORTRAIT_FIGHTERS = new Set([
+  ...Object.keys(PORTRAIT_FILES),
+  ...Object.keys(TMST_PORTRAIT_FILES),
+  ...Object.keys(JUI_PORTRAIT_FILES)
+])
 
 export const PORTRAIT_WIDTH = 168
 export const PORTRAIT_HEIGHT = 252
@@ -117,4 +130,37 @@ export function tmstPortrait(rgba: Uint8Array, width: number, height: number): U
     }
   }
   return out
+}
+
+/** The .jui pack's portrait: 126 x 252, 8 bits a texel with a 256-colour palette (a PlayStation TIM). */
+const JUI_MAGIC = 0x3149554a // "JUI1"
+const JUI_PORTRAIT_W = 126
+
+/**
+ * A DR character's portrait from its interface pack (`JUI_PORTRAIT_FILES`), as the Dojo shows it: the
+ * pack's first image, a TIM of 126 x 252 texels in 8 bits with its palette (15-bit colours, 0
+ * transparent), stretched to PORTRAIT_WIDTH x PORTRAIT_HEIGHT like the TMST portraits (it is stored
+ * narrower and the game widens it). Null when the pack is not one, or its first image is not a portrait.
+ */
+export function juiPortrait(data: Uint8Array): Uint8Array | null {
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
+  const u32 = (o: number) => (o + 4 <= data.length ? view.getUint32(o, true) : -1)
+  const u16 = (o: number) => (o + 2 <= data.length ? view.getUint16(o, true) : -1)
+  if (u32(0) !== JUI_MAGIC || u32(4) !== 1 || u32(8) !== 5) return null
+  const o = u32(16)
+  const w = JUI_PORTRAIT_W
+  const h = PORTRAIT_HEIGHT
+  // TIM: tag 16, flags 9 (8 bits, with a palette), a 524-byte palette block, then the image block.
+  if (o < 56 || u32(o) !== 16 || u32(o + 4) !== 9 || u32(o + 8) !== 524) return null
+  if (u16(o + 540) !== w / 2 || u16(o + 542) !== h || o + 544 + w * h > data.length) return null
+  const rgba = new Uint8Array(w * h * 4)
+  for (let i = 0; i < w * h; i++) {
+    const v = view.getUint16(o + 20 + data[o + 544 + i]! * 2, true)
+    if (v === 0) continue // transparent, already zero
+    rgba[i * 4] = (((v & 31) * 255 + 15) / 31) | 0
+    rgba[i * 4 + 1] = ((((v >> 5) & 31) * 255 + 15) / 31) | 0
+    rgba[i * 4 + 2] = ((((v >> 10) & 31) * 255 + 15) / 31) | 0
+    rgba[i * 4 + 3] = 255
+  }
+  return tmstPortrait(rgba, w, h)
 }

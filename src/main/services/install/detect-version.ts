@@ -5,7 +5,7 @@
  */
 import { execFile } from 'node:child_process'
 import { promises as fs } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { inflateSync } from 'node:zlib'
 import semver from 'semver'
 import type { InstallableProject, OsPlatform } from '@shared/registry-schema'
@@ -91,7 +91,7 @@ export async function locateExecutable(project: InstallableProject, dir: string,
 /**
  * The installed version: the hub's marker, then the registry's version files,
  * then the folder's own git checkout (its newest tag, or its commit for
- * projects without releases), else unknown.
+ * projects without releases), then the folder's name, else unknown.
  */
 export async function detectVersion(project: InstallableProject, dir: string, latest: ReleaseInfo | null): Promise<DetectedVersion> {
   const marker = await readMarker(dir)
@@ -114,7 +114,22 @@ export async function detectVersion(project: InstallableProject, dir: string, la
 
   const git = await gitVersion(project, dir, latest)
   if (git) return git
+  const named = folderNameVersion(dir)
+  if (named) return named
   return { version: 'unknown', source: 'unknown', detail: 'The version could not be told, so the latest release is offered as an update' }
+}
+
+/**
+ * The version in the folder's name, as an extracted release has it:
+ * `tekken3-expanded-1.6.0`, `Game v1.5.1`, `1.4.0`. Null when the name does not end in one.
+ */
+export function folderNameVersion(dir: string): DetectedVersion | null {
+  const name = basename(resolve(dir))
+  const m = /(?:^|[-_ .])v?(\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.]+)?)$/i.exec(name)
+  if (!m?.[1]) return null
+  const version = normalizeVersion(m[1])
+  if (!semver.valid(version)) return null
+  return { version, source: 'folder', detail: `v${version}, read from the folder's name (${name})` }
 }
 
 // ---------------------------------------------------------------------------

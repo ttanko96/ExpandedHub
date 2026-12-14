@@ -70,7 +70,9 @@ export class LifecycleService {
     await fs.access(exe).catch(() => {
       throw new Error(`${rec.executable} was not found. The project's setup may not have finished yet.`)
     })
-    const child = spawn(exe, [], { cwd: dirname(exe), detached: true, stdio: 'ignore', windowsHide: false })
+    // A shell script (Tekken 3 Expanded.sh on Linux) runs through bash, execute bit or not.
+    const script = process.platform !== 'win32' && /\.(sh|command)$/i.test(exe)
+    const child = spawn(script ? '/bin/bash' : exe, script ? [exe] : [], { cwd: dirname(exe), detached: true, stdio: 'ignore', windowsHide: false })
     child.on('error', () => {})
     child.unref()
   }

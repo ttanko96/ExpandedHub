@@ -3,7 +3,7 @@ import { isActive } from '@shared/operations'
 import { useHub } from '../../store/hub-store'
 import { percent, ProgressBar, transferLine } from '../downloads/progress'
 import { useNavigate } from 'react-router-dom'
-import { hostProjectId, isInstallable, type ProjectDefinition } from '@shared/registry-schema'
+import { availableOn, hostProjectId, isInstallable, osName, type ProjectDefinition } from '@shared/registry-schema'
 import type { ProjectState } from '@shared/types'
 import { cx, formatCount, relativeTime, shortDate } from '../../lib/format'
 import { STATUS_META } from '../../lib/status-meta'
@@ -33,7 +33,10 @@ export function ModCard({
 
 function ReleasedCard({ project, state, index, addon }: { project: ProjectDefinition; state?: ProjectState; index: number; addon: boolean }) {
   const navigate = useNavigate()
-  const installable = isInstallable(project)
+  const platform = useHub((s) => s.appInfo?.platform ?? 'win32')
+  // No version for this OS (a Windows-only project on Linux): listed, with its GitHub page, never installed.
+  const available = availableOn(project, platform)
+  const installable = isInstallable(project) && available
   // Add-ons are played through their host: no Play here, just a tick once installed.
   const hostId = hostProjectId(project)
   const host = useHub((s) => (hostId ? s.projects.find((p) => p.id === hostId) : undefined))
@@ -60,7 +63,11 @@ function ReleasedCard({ project, state, index, addon }: { project: ProjectDefini
           'absolute inset-y-5 left-0 w-[3px] rounded-r-full transition-opacity',
           hasUpdate ? 'opacity-100 shadow-[0_0_12px_rgba(52,211,153,0.8)]' : 'opacity-0 group-hover:opacity-100'
         )}
-        style={{ background: hasUpdate ? '#34d399' : project.artwork.accent }}
+        style={{
+          background: hasUpdate
+            ? '#34d399'
+            : `linear-gradient(180deg, ${project.artwork.accent}, ${project.artwork.accent2 ?? project.artwork.accent})`
+        }}
       />
 
       <ProjectTile project={project} size={addon ? 'sm' : 'md'} />
@@ -130,7 +137,7 @@ function ReleasedCard({ project, state, index, addon }: { project: ProjectDefini
 
       <div className="flex w-[260px] flex-col items-end justify-between gap-4 border-l border-line/[0.05] pl-6">
         <div className="flex flex-col items-end gap-2">
-          {installable ? <StatusBadge status={status} /> : <ListingBadge kind="manual" />}
+          {installable ? <StatusBadge status={status} /> : <ListingBadge kind={available ? 'manual' : 'unavailable'} os={osName(platform)} />}
           <VersionLine state={state} />
           <div className="flex items-center gap-1.5 text-[12px] text-zinc-500">
             <Tag size={12} />

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "tmst-addon",
-  "name": "TMST Add-on",
+  "name": "TMST Add-On",
   "tagline": "Jukebox, Photo Mode, Tournament Mode and more for Tekken 3 Expanded",
   "description": "An add-on for Tekken 3 Expanded: Jukebox, Photo Mode, Tournament Mode, VS Mode+, Tekken 2 and Tekken 1 content — music and stages from your own Tekken 2 and Tekken 1 discs. The hub installs it into Tekken 3 Expanded and builds the game again with it; play it from Tekken 3 Expanded.",
   "developer": {
@@ -161,6 +161,81 @@
       },
       {
         "type": "finalize"
+      }
+    ],
+    "extras": [
+      {
+        "id": "android-apk",
+        "name": "Android APK with TMST",
+        "description": "Builds Tekken 3 Expanded for Android phones with the TMST add-on built in, as on PC: Jukebox (with the Tekken 1, 2, TTT and Tekken 5 DR music, about 900 MB), Photo Mode, Tournament Mode and the Tekken 2 stages. The APK is written to the Android APK output folder (Settings → Directories) as Tekken3Expanded-TMST.apk.",
+        "needs": [
+          "TMST installed and Tekken 3 Expanded built with it (Install on this page)",
+          "Tekken 3 Expanded built on this PC (Install or Build on its page) — the APK packs that build",
+          "About 7 GB of free disk space in the Tekken 3 Expanded folder the first time (Android tools, a portable Java), then about 3 GB",
+          "The Android tools are downloaded once into Tekken 3 Expanded's .setup/android (checked against Google's checksums)",
+          "Keep .setup/android/release.keystore: a phone only takes an update signed with the same key",
+          "An arm64 Android phone (Android 9 or newer) to install it on"
+        ],
+        "addFiles": {
+          "assetPattern": "-Android\\.zip$",
+          "host": true,
+          "marker": "tools/android/make_apk.py"
+        },
+        "steps": [
+          {
+            "type": "run",
+            "label": "Building the Android APK with TMST",
+            "base": "host",
+            "command": {
+              "win32": ".setup/venv/Scripts/python.exe",
+              "darwin": ".setup/venv/bin/python",
+              "linux": ".setup/venv/bin/python"
+            },
+            "args": [
+              "-u",
+              "setup/tmst_android.py",
+              "--out",
+              "${apkOutput}/Tekken3Expanded-TMST.apk"
+            ],
+            "env": {
+              "PYTHONUTF8": "1"
+            },
+            "progress": {
+              "patterns": [
+                {
+                  "match": "^TMST (?:step (\\d+)/(\\d+): (\\w+))",
+                  "message": "Preparing the add-on (step $1 of $2)",
+                  "detail": "$3"
+                },
+                {
+                  "match": "^TMST Android: (.+)$",
+                  "detail": "$1"
+                },
+                {
+                  "match": "^((?:Downloading|Unpacking) the Android tools: [^ ]+(?: [^ ]+)*?)(?:  .*)?$",
+                  "message": "$1"
+                },
+                {
+                  "match": "^\\[(\\d+)/(\\d+)\\] ",
+                  "message": "Compiling the Android game (step $1 of $2)",
+                  "log": false
+                },
+                {
+                  "match": "^(Building the Android game)",
+                  "message": "$1"
+                },
+                {
+                  "match": "^APK ready: (.+)$",
+                  "detail": "APK ready: $1"
+                }
+              ]
+            }
+          }
+        ],
+        "done": [
+          "${apkOutput}/Tekken3Expanded-TMST.apk"
+        ],
+        "doneNote": "Copy Tekken3Expanded-TMST.apk to the phone and open it to install. It is the same app as the plain Tekken 3 Expanded APK, so it installs over it (memory cards are kept)."
       }
     ]
   }

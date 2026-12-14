@@ -1,11 +1,13 @@
+import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 const userData = vi.hoisted(() => ({ dir: '' }))
 vi.mock('electron', () => ({ app: { getPath: () => userData.dir, getVersion: () => '0.0.0-test' } }))
 
 import { GameDefinition } from '../src/shared/registry-schema'
+import { cueTrack1 } from '../src/main/services/install/cue'
 import { readDiscSerial } from '../src/main/services/install/disc-id'
 import { SourcesService } from '../src/main/services/install/sources-service'
 import { tempDir } from './helpers'
@@ -116,5 +118,49 @@ describe('checking a chosen disc by its serial', () => {
   it('flags a serial it does not know for the game', async () => {
     const s = service()
     expect(await check(s, 't2', disc('SLPS-00300'))).toMatchObject({ verdict: 'mismatch', message: expect.stringMatching(/Serial SLPS-00300 is not a Tekken 2 disc the hub knows/) })
+  })
+})
+
+describe('track 1 of a cue sheet', () => {
+  it('is the whole first file of a split dump', () => {
+    const cue = 'FILE "T3 (Track 1).bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\nFILE "T3 (Track 2).bin" BINARY\n  TRACK 02 AUDIO\n    INDEX 00 00:00:00\n    INDEX 01 00:02:00\n'
+    expect(cueTrack1(cue, '/d')).toEqual({ file: resolve('/d', 'T3 (Track 1).bin'), start: 0, end: null })
+  })
+
+  it('ends at the next track\'s pregap in a single-file dump', () => {
+    const cue = 'FILE "T3.bin" BINARY\r\n  TRACK 01 MODE2/2352\r\n    INDEX 01 00:00:00\r\n  TRACK 02 AUDIO\r\n    INDEX 00 10:20:30\r\n    INDEX 01 10:22:30\r\n'
+    expect(cueTrack1(cue, '/d')).toEqual({ file: resolve('/d', 'T3.bin'), start: 0, end: ((10 * 60 + 20) * 75 + 30) * 2352 })
+    const noPregap = 'FILE T3.bin BINARY\n TRACK 01 MODE2/2352\n INDEX 01 00:00:00\n TRACK 02 AUDIO\n INDEX 01 00:00:10\n'
+    expect(cueTrack1(noPregap, '/d')?.end).toBe(10 * 2352)
+  })
+
+  it('verifies a single-file dump by its track 1, chosen as .cue or as .bin', async () => {
+    const track1 = rawMode2(iso({ 'SYSTEM.CNF': 'BOOT = cdrom:\\SLUS_004.02;1\n' }))
+    const sha = createHash('sha1').update(track1).digest('hex')
+    const games = [
+      GameDefinition.parse({ id: 't3', name: 'Tekken 3', platform: 'PlayStation', extensions: ['bin', 'cue'], serials: [{ value: 'SLUS-00402', region: 'USA' }], knownHashes: [{ algorithm: 'sha1', value: sha, label: 'Track 1' }] })
+    ]
+    // Its own sources.json: an earlier test's background check must not write into this one's.
+    userData.dir = tempDir()
+    const s = new SourcesService({ get: async () => ({ projects: [], games, issues: [] }) } as never)
+    const dir = tempDir()
+    const sectors = track1.length / 2352
+    writeFileSync(join(dir, 'Tekken 3.bin'), Buffer.concat([track1, Buffer.alloc(2352 * 300, 7)]))
+    writeFileSync(join(dir, 'Tekken 3.cue'), `FILE "Tekken 3.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    INDEX 00 00:00:${String(sectors).padStart(2, '0')}\n    INDEX 01 00:02:${String(sectors).padStart(2, '0')}\n`)
+    for (const pick of ['Tekken 3.cue', 'Tekken 3.bin']) {
+      await s.assign('t3', join(dir, pick))
+      for (let i = 0; i < 100 && !(await s.get('t3'))?.validation; i++) await new Promise((r) => setTimeout(r, 10))
+      expect((await s.get('t3'))?.validation).toMatchObject({ verdict: 'verified', matched: 'Track 1' })
+    }
+  })
+
+  it('accepts its own disc by serial when the dump differs', async () => {
+    const games = [GameDefinition.parse({ id: 't3', name: 'Tekken 3', platform: 'PlayStation', extensions: ['bin'], serials: [{ value: 'SLUS-00402', region: 'USA' }], knownHashes: [{ algorithm: 'sha1', value: '0'.repeat(40) }] })]
+    // Its own sources.json: an earlier test's background check must not write into this one's.
+    userData.dir = tempDir()
+    const s = new SourcesService({ get: async () => ({ projects: [], games, issues: [] }) } as never)
+    await s.assign('t3', file('other.bin', rawMode2(iso({ 'SYSTEM.CNF': 'BOOT = cdrom:\\SLUS_004.02;1\n' }))))
+    for (let i = 0; i < 100 && !(await s.get('t3'))?.validation; i++) await new Promise((r) => setTimeout(r, 10))
+    expect((await s.get('t3'))?.validation).toMatchObject({ verdict: 'identified', matched: 'Tekken 3 USA disc (SLUS-00402)' })
   })
 })

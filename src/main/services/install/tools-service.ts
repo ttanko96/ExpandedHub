@@ -2,12 +2,13 @@ import { execFile } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import { basename, delimiter, dirname, join } from 'node:path'
 import type { ToolStatus } from '@shared/install'
-import type { ToolRequirement } from '@shared/registry-schema'
+import { toolDetect, type OsPlatform, type ToolRequirement } from '@shared/registry-schema'
 import { JsonStore } from '../json-store'
 import { paths } from '../paths'
 import { currentPath, envWithPath, findOnPath, versionAtLeast } from './system-path'
 
 const CACHE_MS = 60_000
+const platform = process.platform as OsPlatform
 
 /**
  * Detects tools a project needs by running its `detect` command
@@ -22,21 +23,22 @@ export class ToolsService {
   private store = new JsonStore<{ paths: Record<string, string> }>(join(paths.userData(), 'tools.json'), () => ({ paths: {} }))
 
   async check(tools: ToolRequirement[]): Promise<ToolStatus[]> {
-    const relevant = tools.filter((t) => !t.platforms || t.platforms.includes(process.platform as 'win32'))
+    const relevant = tools.filter((t) => !t.platforms || t.platforms.includes(platform))
     const chosen = await this.paths()
     return Promise.all(
       relevant.map(async (t): Promise<ToolStatus> => {
         const base = { id: t.id, name: t.name, optional: t.optional, url: t.url }
+        const detect = toolDetect(t, platform)
         if (t.pick) {
           const path = chosen.get(t.id) ?? null
           const problem = path ? await markerProblem(t, path) : null
           if (path && !problem) return { ...base, found: true, version: null, pick: t.pick, path, problem: null }
           // Not chosen (or no longer there): a detect command may still find it.
-          const r = t.detect ? await this.detect(t.detect) : null
+          const r = detect ? await this.detect(detect) : null
           return { ...base, found: r?.found ? true : false, version: r?.version ?? null, pick: t.pick, path, problem }
         }
-        if (!t.detect) return { ...base, found: null, version: null }
-        const r = await this.detect(t.detect)
+        if (!detect) return { ...base, found: null, version: null }
+        const r = await this.detect(detect)
         if (r.found && t.minVersion && r.version && /^\d/.test(r.version) && !versionAtLeast(r.version, t.minVersion)) {
           return { ...base, found: false, version: r.version, problem: `Version ${r.version} found; ${t.minVersion} or newer is needed` }
         }
@@ -84,7 +86,7 @@ export class ToolsService {
         if (await fs.stat(full).then((s) => s.isFile(), () => false)) return full
       }
     }
-    const name = tool.detect?.split(/\s+/)[0]
+    const name = toolDetect(tool, platform)?.split(/\s+/)[0]
     return name ? findOnPath(name, await this.searchPath()) : null
   }
 

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { describe, expect, it, vi } from 'vitest'
@@ -128,6 +128,26 @@ describe('recognising an existing installation', () => {
     expect(facts?.sha).toBe(sha)
     // Same commit as the latest: exactly the latest version.
     expect(await detectVersion(host, dir, release('0.0.0-20261114224024', `commit-${sha.slice(0, 7)}`))).toMatchObject({ version: '0.0.0-20261114224024' })
+  })
+
+  it('reads the version from the name of an extracted release folder', async () => {
+    for (const [name, version] of [['tekken3-expanded-1.6.0', '1.6.0'], ['Game v1.5.1', '1.5.1'], ['1.4', '1.4.0']] as const) {
+      const dir = join(tempDir(), name)
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, 'Game.exe'), 'MZ')
+      const v = await detectVersion(host, dir, release('1.6.0'))
+      expect(v).toMatchObject({ version, source: 'folder' })
+      const rec: InstalledRecord = { projectId: 'expanded', version: v.version, versionSource: v.source, installedAt: '', installPath: dir }
+      expect(computeStatus({ installed: rec, latest: release('1.6.0'), busy: false, failed: false })).toBe(version === '1.6.0' ? 'up-to-date' : 'update-available')
+    }
+    expect(await detectVersion(host, hostFolder(), release('1.6.0'))).toMatchObject({ source: 'unknown' })
+  })
+
+  it('reads the newest upgrade heading of the Tekken 3 Expanded README', async () => {
+    const real = ProjectDefinition.parse(JSON.parse(readFileSync(join(__dirname, '..', 'registry', 'projects', 'tekken3-expanded.json'), 'utf8'))) as InstallableProject
+    const dir = hostFolder()
+    writeFileSync(join(dir, 'README.md'), '# T3E\n\n**From 1.5.1 or 1.5.0 to 1.6.0:**\nx\n\n**From 1.5.0 to 1.5.1:**\ny\n')
+    expect(await detectVersion(real, dir, release('1.6.0'))).toMatchObject({ version: '1.6.0', source: 'file' })
   })
 
   it('treats an unknown version as outdated', async () => {

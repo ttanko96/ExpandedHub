@@ -5,8 +5,8 @@ import type { SourceConfig } from '@shared/install'
 import { findChecksum } from '../src/main/services/downloads/checksum'
 import { acceptFor } from '../src/main/services/downloads/http-download'
 import { extractZip } from '../src/main/services/downloads/extract-zip'
-import { resolveArgs, sourceFolders } from '../src/main/services/install/planner'
-import { lastErrorLine } from '../src/main/services/downloads/operations-service'
+import { findMade, resolveArgs, sourceFolders, usesApkOutput } from '../src/main/services/install/planner'
+import { addMissingFiles, lastErrorLine } from '../src/main/services/downloads/operations-service'
 import { findOutputs, resolveScript, runScript } from '../src/main/services/install/run-script'
 import { markerProblem } from '../src/main/services/install/tools-service'
 import { makeZip, tempDir } from './helpers'
@@ -116,6 +116,54 @@ describe('script arguments', () => {
     const args = ['scripts/arcade.mjs', '${sourceFolder:tekken3-arcade}']
     expect(resolveArgs(args, both, 'C:/inst', new Map(), folders)).toEqual(['scripts/arcade.mjs', join('T:', 'temp', 'source-folders', 'tekken3-arcade')])
     expect(resolveArgs(args, sources, 'C:/inst', new Map(), sourceFolders(sources, 'T:/temp'))).toEqual(['scripts/arcade.mjs'])
+  })
+})
+
+describe('Android APK output folder', () => {
+  it('fills ${apkOutput}, and drops the argument when no folder is set', () => {
+    const args = ['tools/android/make_apk.py', '--out', '${apkOutput}/Tekken3Expanded.apk']
+    expect(resolveArgs(args, new Map(), 'C:/inst', new Map(), new Map(), { apkOutput: 'E:/apk' })).toEqual([
+      'tools/android/make_apk.py',
+      '--out',
+      'E:/apk/Tekken3Expanded.apk'
+    ])
+    expect(resolveArgs(args, new Map(), 'C:/inst')).toEqual(['tools/android/make_apk.py', '--out'])
+    expect(usesApkOutput([{ args }])).toBe(true)
+    expect(usesApkOutput([{ args: ['--out', '${installDir}/x.apk'] }])).toBe(false)
+  })
+
+  it('finds an extra made into the APK output folder or into the install folder', async () => {
+    const root = tempDir()
+    const inst = join(root, 'inst')
+    const apk = join(root, 'apk')
+    mkdirSync(join(inst, 'remaster'), { recursive: true })
+    mkdirSync(apk, { recursive: true })
+    const done = ['${apkOutput}/Tekken3Expanded.apk']
+    expect(await findMade(inst, done, { apkOutput: apk })).toEqual([])
+    writeFileSync(join(apk, 'Tekken3Expanded.apk'), 'x')
+    expect(await findMade(inst, done, { apkOutput: apk })).toEqual([join(apk, 'Tekken3Expanded.apk')])
+    expect(await findMade(inst, done)).toEqual([])
+    writeFileSync(join(inst, 'remaster', 'done.txt'), 'x')
+    expect(await findMade(inst, ['remaster/done.txt'], { apkOutput: apk })).toEqual([join(inst, 'remaster', 'done.txt')])
+  })
+})
+
+describe('adding a package\'s missing files', () => {
+  it('copies only what the installation lacks, keeping its own files', async () => {
+    const root = tempDir()
+    const pkg = join(root, 'pkg')
+    const inst = join(root, 'inst')
+    mkdirSync(join(pkg, 'tools', 'android'), { recursive: true })
+    mkdirSync(join(inst, 'tools'), { recursive: true })
+    writeFileSync(join(pkg, 'tools', 'android', 'make_apk.py'), 'apk')
+    writeFileSync(join(pkg, 'tools', 'shared.py'), 'from the package')
+    writeFileSync(join(pkg, 'Build Android APK.cmd'), 'cmd')
+    writeFileSync(join(inst, 'tools', 'shared.py'), 'installed')
+    expect(await addMissingFiles(pkg, inst)).toBe(2)
+    expect(readFileSync(join(inst, 'tools', 'shared.py'), 'utf8')).toBe('installed')
+    expect(readFileSync(join(inst, 'tools', 'android', 'make_apk.py'), 'utf8')).toBe('apk')
+    expect(existsSync(join(inst, 'Build Android APK.cmd'))).toBe(true)
+    expect(await addMissingFiles(pkg, inst)).toBe(0)
   })
 })
 

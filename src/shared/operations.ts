@@ -32,6 +32,8 @@ export interface Operation {
   extraId?: string
   /** That extra's name, for the Downloads page. */
   extraName?: string
+  /** The folder the extra's `addFiles` package goes into (its installation, or its host's). */
+  addInto?: string
   /** Operations that must complete first (the tools it needs); it waits queued until then. */
   waitFor?: string[]
   version: string

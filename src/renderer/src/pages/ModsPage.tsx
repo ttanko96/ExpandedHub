@@ -186,10 +186,12 @@ export function ModsPage() {
           rows.map(({ project: p, addons }, i) => (
             <div key={p.id} className="flex flex-col gap-3">
               <ModCard project={p} state={states[p.id]} index={i} />
-              {addons.map((a) => (
+              {addons.map((a, k) => (
                 <div key={a.id} className="relative pl-12">
                   {/* tree connector from the host card */}
                   <span className="pointer-events-none absolute -top-3 bottom-1/2 left-6 w-5 rounded-bl-xl border-b-2 border-l-2 border-ink-600" />
+                  {/* not the last add-on: the trunk runs on to the next one */}
+                  {k < addons.length - 1 && <span className="pointer-events-none absolute -top-3 -bottom-3 left-6 border-l-2 border-ink-600" />}
                   <ModCard project={a} state={states[a.id]} index={i} addon />
                 </div>
               ))}

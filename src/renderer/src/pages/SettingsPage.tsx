@@ -112,7 +112,8 @@ function Directories({ s, save }: SectionProps) {
     ['downloads', 'Downloads', 'Release archives and their extracted files'],
     ['installs', 'Installations', 'Where installed projects live'],
     ['temp', 'Temporary files', 'Scratch space during installation'],
-    ['buildEnv', 'Build environment', 'Tools provisioned for source builds']
+    ['buildEnv', 'Build environment', 'Tools provisioned for source builds'],
+    ['apkOutput', 'Android APK output', 'Where Make it → Android APK puts the APK files']
   ]
   const pick = async (key: keyof AppSettings['directories']) => {
     const chosen = await window.hub.app.pickFolder(s.directories[key])

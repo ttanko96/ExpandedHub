@@ -47,7 +47,8 @@
   "install": {
     "strategy": "source-build",
     "supportedPlatforms": [
-      "win32"
+      "win32",
+      "linux"
     ],
     "tools": [
       {
@@ -59,9 +60,10 @@
         "pick": {
           "kind": "file",
           "markers": [
-            "node.exe"
+            "node.exe",
+            "node"
           ],
-          "hint": "node.exe of Node.js 22.12 or newer"
+          "hint": "node.exe (Windows) or node (Linux) of Node.js 22.12 or newer"
         },
         "provision": {
           "version": "22.23.5",
@@ -70,6 +72,12 @@
             "sha256": "4a191082e9706866830379d577d2cc8a50c776fcd9436a8d061b063ed0d9a0e3",
             "size": 35630346,
             "executable": "node.exe"
+          },
+          "linux": {
+            "url": "https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.gz",
+            "sha256": "c54118104acc524633b5abe106bbf44a53126ec8b4e5fa105cb92b5d7de8a1a1",
+            "size": 56856114,
+            "executable": "bin/node"
           }
         }
       },
@@ -82,9 +90,10 @@
         "pick": {
           "kind": "file",
           "markers": [
-            "ffmpeg.exe"
+            "ffmpeg.exe",
+            "ffmpeg"
           ],
-          "hint": "ffmpeg.exe (with the Vorbis and Theora encoders, e.g. a gyan.dev build)"
+          "hint": "ffmpeg.exe or ffmpeg (with the Vorbis and Theora encoders: a gyan.dev build, or on Linux your distribution's ffmpeg)"
         },
         "provision": {
           "version": "9.0.2",
@@ -128,7 +137,8 @@
         "label": "Installing DriftEngine and the game's packages",
         "base": "path",
         "command": {
-          "win32": "npm"
+          "win32": "npm",
+          "linux": "npm"
         },
         "args": [
           "ci",
@@ -154,7 +164,8 @@
         "label": "Reading your Tekken 3 disc",
         "base": "path",
         "command": {
-          "win32": "node"
+          "win32": "node",
+          "linux": "node"
         },
         "args": [
           "scripts/disc.mjs",
@@ -179,7 +190,8 @@
         "label": "Reading your Tekken 3 arcade dump",
         "base": "path",
         "command": {
-          "win32": "node"
+          "win32": "node",
+          "linux": "node"
         },
         "when": [
           "tekken3-arcade-tet1"
@@ -209,7 +221,8 @@
         "label": "Converting the disc's fighters, stages, music and movies",
         "base": "path",
         "command": {
-          "win32": "node"
+          "win32": "node",
+          "linux": "node"
         },
         "args": [
           "scripts/extract.mjs"
@@ -233,7 +246,8 @@
         "label": "Importing the remake's assets (a few minutes)",
         "base": "path",
         "command": {
-          "win32": "node"
+          "win32": "node",
+          "linux": "node"
         },
         "args": [
           "scripts/import.mjs"
@@ -284,9 +298,10 @@
             "pick": {
               "kind": "file",
               "markers": [
-                "uv.exe"
+                "uv.exe",
+                "uv"
               ],
-              "hint": "uv.exe"
+              "hint": "uv.exe (Windows) or uv (Linux)"
             },
             "provision": {
               "version": "0.13.8",
@@ -295,6 +310,12 @@
                 "sha256": "529e78a9cec6cd7e3e014f7ecd8bda0c113969d4ed0f2efeedb85c30943325b8",
                 "size": 15529884,
                 "executable": "uv.exe"
+              },
+              "linux": {
+                "url": "https://github.com/astral-sh/uv/releases/download/0.13.8/uv-x86_64-unknown-linux-gnu.tar.gz",
+                "sha256": "5acfd9177cfecf0bf87578f059728215ccc884388988f55f7a65041b57387d91",
+                "size": 16855069,
+                "executable": "uv"
               }
             }
           }
@@ -305,7 +326,8 @@
             "label": "Making the remaster's assets (hours on many PCs)",
             "base": "path",
             "command": {
-              "win32": "node"
+              "win32": "node",
+              "linux": "node"
             },
             "args": [
               "scripts/remaster.mjs"

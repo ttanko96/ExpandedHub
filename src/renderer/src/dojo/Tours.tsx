@@ -47,6 +47,10 @@ const ICON: Record<(typeof TOUR_ICONS)[number], LucideIcon> = {
   monitor: Monitor
 }
 
+/** The project's fill: its two colours top to bottom, as on its tile, or its one colour. */
+const fillOf = ({ accent, accent2 }: { accent: string; accent2?: string }, angle = 180) =>
+  accent2 ? `linear-gradient(${angle}deg, ${accent}, ${accent2})` : accent
+
 /** What each project adds, chapter by chapter, over the project's own screenshots once it is installed. */
 export function Tours() {
   const { projectId } = useParams()
@@ -104,7 +108,7 @@ export function Tours() {
   const shot = shots.find((s) => s.name === ch.screenshot) ?? (shots.length > 0 ? shots[chapter % shots.length] : undefined)
 
   return (
-    <div className="grid grid-cols-[260px_minmax(0,1fr)] gap-6" style={{ '--dojo-accent': accent } as CSSProperties}>
+    <div className="grid grid-cols-[260px_minmax(0,1fr)] gap-6" style={{ '--dojo-accent': accent, '--dojo-fill': fillOf(project!.artwork), '--dojo-bar': fillOf(project!.artwork, 90) } as CSSProperties}>
       <nav aria-label="Projects" className="flex flex-col gap-1.5">
         {tours.map(({ tour: t, project: p }) => {
           const active = t.projectId === tour.projectId
@@ -112,13 +116,13 @@ export function Tours() {
             <button
               key={t.projectId}
               onClick={() => navigate(`/mods/tours/${t.projectId}`)}
-              style={{ '--tile': p!.artwork.accent } as CSSProperties}
+              style={{ '--tile': p!.artwork.accent, '--tile-fill': fillOf(p!.artwork) } as CSSProperties}
               className={cx(
                 'group flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all',
                 active ? 'border-[var(--tile)]/60 bg-ink-800' : 'border-transparent hover:bg-ink-850'
               )}
             >
-              <span className="flex h-9 w-11 shrink-0 items-center justify-center rounded-md bg-[var(--tile)] font-display text-[13px] font-bold italic text-white">
+              <span className="flex h-9 w-11 shrink-0 items-center justify-center rounded-md [background:var(--tile-fill)] font-display text-[13px] font-bold italic text-white">
                 {p!.artwork.monogram ?? p!.name.slice(0, 3)}
               </span>
               <span className="min-w-0">
@@ -140,8 +144,8 @@ export function Tours() {
           </div>
         ) : (
           <div className="absolute inset-0 -z-10">
-            <span className="absolute -right-24 -top-24 h-[170%] w-[42%] rotate-[20deg] bg-[var(--dojo-accent)] opacity-70" />
-            <span className="absolute right-[38%] -top-24 h-[170%] w-5 rotate-[20deg] bg-[var(--dojo-accent)] opacity-30" />
+            <span className="absolute -right-24 -top-24 h-[170%] w-[42%] rotate-[20deg] [background:var(--dojo-fill)] opacity-70" />
+            <span className="absolute right-[38%] -top-24 h-[170%] w-5 rotate-[20deg] [background:var(--dojo-fill)] opacity-30" />
             <span
               className="absolute -bottom-10 right-6 font-display text-[220px] font-bold italic leading-none text-transparent opacity-50"
               style={{ WebkitTextStroke: '2px var(--color-ink-600)' }}
@@ -170,7 +174,7 @@ export function Tours() {
           {/* Chapter */}
           <div key={`${tour.projectId}-${chapter}`} className="mt-auto max-w-xl animate-fade-up pt-10">
             <div className="flex items-center gap-4">
-              <span className="flex size-14 items-center justify-center rounded-2xl bg-[var(--dojo-accent)] text-white shadow-[0_10px_30px_-10px_var(--dojo-accent)]">
+              <span className="flex size-14 items-center justify-center rounded-2xl [background:var(--dojo-fill)] text-white shadow-[0_10px_30px_-10px_var(--dojo-accent)]">
                 <Icon size={26} />
               </span>
               <div>
@@ -215,7 +219,7 @@ export function Tours() {
                   <span
                     className={cx(
                       'block h-1 rounded-full transition-all duration-300',
-                      i === chapter ? 'bg-[var(--dojo-accent)]' : i < chapter ? 'bg-zinc-500' : 'bg-ink-600 group-hover:bg-ink-500'
+                      i === chapter ? '[background:var(--dojo-bar)]' : i < chapter ? 'bg-zinc-500' : 'bg-ink-600 group-hover:bg-ink-500'
                     )}
                   />
                 </button>

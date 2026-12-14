@@ -18,8 +18,11 @@ export function StatusBadge({ status, className }: { status: ProjectStatus; clas
   )
 }
 
-/** Badge for projects the hub lists but does not install: announced ones and ones built by hand. */
-export function ListingBadge({ kind, accent, className }: { kind: 'coming-soon' | 'manual'; accent?: string; className?: string }) {
+/**
+ * Badge for projects the hub lists but does not install: announced ones, ones
+ * built by hand, and ones with no version for this OS (`unavailable`, with `os`).
+ */
+export function ListingBadge({ kind, accent, os, className }: { kind: 'coming-soon' | 'manual' | 'unavailable'; accent?: string; os?: string; className?: string }) {
   const base =
     'inline-flex h-7 items-center gap-2 whitespace-nowrap rounded-full border px-3 font-display text-[13px] font-bold tracking-[0.08em]'
   if (kind === 'coming-soon') {
@@ -28,6 +31,14 @@ export function ListingBadge({ kind, accent, className }: { kind: 'coming-soon' 
       <span className={cx(base, className)} style={{ borderColor: `${c}80`, background: `${c}1f`, color: c }}>
         <span className="size-1.5 animate-pulse rounded-full" style={{ background: c }} />
         COMING SOON
+      </span>
+    )
+  }
+  if (kind === 'unavailable') {
+    return (
+      <span className={cx(base, 'border-amber-500/40 bg-amber-500/10 text-amber-300', className)}>
+        <span className="size-1.5 rounded-full bg-amber-400" />
+        NOT AVAILABLE FOR {(os ?? 'this system').toUpperCase()}
       </span>
     )
   }

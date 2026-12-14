@@ -1,0 +1,509 @@
+{
+ "schemaVersion": 1,
+ "fighter": "devil-jin",
+ "game": "t5dr",
+ "source": {
+  "title": "Devil Jin/Tekken 5 : Dark Resurrection Movelist",
+  "site": "Tekken Wiki (tekken.fandom.com)",
+  "license": "CC BY-SA 3.0"
+ },
+ "moves": [
+  {
+   "name": "Double High Sweep",
+   "input": "1+3",
+   "kind": "throw",
+   "hits": "t",
+   "note": "Or f+1+3"
+  },
+  {
+   "name": "Over the Shoulder Reverse",
+   "input": "2+4",
+   "kind": "throw",
+   "hits": "t",
+   "note": "Or f+2+4"
+  },
+  {
+   "name": "Shoulder Flip",
+   "input": "1+3",
+   "kind": "throw",
+   "hits": "t",
+   "when": "From the left",
+   "note": "Or 2+4"
+  },
+  {
+   "name": "Over the Limit",
+   "input": "1+3",
+   "kind": "throw",
+   "hits": "t",
+   "when": "From the right",
+   "note": "Or 2+4"
+  },
+  {
+   "name": "Chicken Butcher",
+   "input": "1+3",
+   "kind": "throw",
+   "hits": "t",
+   "when": "From the back",
+   "note": "Or 2+4"
+  },
+  {
+   "name": "Wrist Chuck Slam",
+   "input": "d/f+2+3",
+   "kind": "throw",
+   "hits": "t"
+  },
+  {
+   "name": "Stonehead",
+   "input": "f,f+1+2",
+   "kind": "throw",
+   "hits": "t"
+  },
+  {
+   "name": "Complicated Wire",
+   "input": "d,d/b,b+1+3",
+   "kind": "throw",
+   "hits": "t"
+  },
+  {
+   "name": "Obliteration",
+   "input": "f,n,b,d/b,d,d/f,f+1+2",
+   "kind": "throw",
+   "hits": "t"
+  },
+  {
+   "name": "Ultimate Tackle",
+   "input": "d+1+2",
+   "kind": "throw",
+   "hits": "t",
+   "note": "Or d/b+1+2"
+  },
+  {
+   "name": "Attack Reversal",
+   "text": "Synchro with the opponent's attack, b+1+3 (or b+2+4)",
+   "kind": "throw",
+   "hits": "t"
+  },
+  {
+   "name": "Flash Punch Combo",
+   "input": "1,1,2",
+   "kind": "string",
+   "hits": "h,h,m"
+  },
+  {
+   "name": "Left Right Combo",
+   "input": "1,2",
+   "kind": "string",
+   "hits": "h,h"
+  },
+  {
+   "name": "Demon Slayer",
+   "input": "1,2,2",
+   "kind": "string",
+   "hits": "h,h,h"
+  },
+  {
+   "name": "Shoot The Works",
+   "input": "1,2,3,4",
+   "kind": "string",
+   "hits": "h,h,m,m"
+  },
+  {
+   "name": "Shoot The Works Upper",
+   "input": "1,2,3,f+4",
+   "kind": "string",
+   "hits": "h,h,m,m"
+  },
+  {
+   "name": "One Two Knee",
+   "input": "1,2,4",
+   "kind": "string",
+   "hits": "h,h,m"
+  },
+  {
+   "name": "Demon Backhand Spin",
+   "input": "2,2",
+   "kind": "string",
+   "hits": "h,h"
+  },
+  {
+   "name": "Wheel of Pain",
+   "input": "4~3",
+   "kind": "power",
+   "hits": "m"
+  },
+  {
+   "name": "Hellfire Blast",
+   "input": "1+2",
+   "kind": "special",
+   "hits": "!"
+  },
+  {
+   "name": "Hellfire Cannon",
+   "input": "u/f+1+2",
+   "kind": "special",
+   "hits": "!",
+   "note": "Or u or u/b"
+  },
+  {
+   "name": "Fly",
+   "input": "3+4",
+   "kind": "stance"
+  },
+  {
+   "name": "Infernal Destruction",
+   "input": "3+4,1+2",
+   "kind": "special",
+   "hits": "!"
+  },
+  {
+   "name": "Cross Infernal Destruction",
+   "input": "3+4,f+1+2",
+   "kind": "special",
+   "hits": "!"
+  },
+  {
+   "name": "Three Ring Circus",
+   "input": "1+4,2,4",
+   "kind": "string",
+   "hits": "m,h,h,m"
+  },
+  {
+   "name": "3 Ring Circus Combo",
+   "input": "1+4,2,d+4",
+   "kind": "string",
+   "hits": "m,h,h,l"
+  },
+  {
+   "name": "Ki Charge",
+   "input": "1+2+3+4",
+   "kind": "special"
+  },
+  {
+   "name": "893P Knee Kick",
+   "input": "f+2,4",
+   "kind": "string",
+   "hits": "m,m"
+  },
+  {
+   "name": "Spinning High Kick",
+   "input": "f+3",
+   "kind": "power",
+   "hits": "h"
+  },
+  {
+   "name": "Knee Kick",
+   "input": "f+4",
+   "kind": "poke",
+   "hits": "m"
+  },
+  {
+   "name": "Twin Lancer",
+   "input": "d/f+1,2",
+   "kind": "string",
+   "hits": "m,m"
+  },
+  {
+   "name": "Tsunami Kick",
+   "input": "d/f+4,4",
+   "kind": "string",
+   "hits": "m,m"
+  },
+  {
+   "name": "Hades Hammer Uppercut",
+   "input": "d/f+1+2,1",
+   "kind": "string",
+   "hits": "m,m"
+  },
+  {
+   "name": "Hades Hammer Sweep",
+   "input": "d/f+1+2,2",
+   "kind": "string",
+   "hits": "m,l"
+  },
+  {
+   "name": "Corpse Thrust",
+   "input": "d+1",
+   "kind": "poke",
+   "hits": "m"
+  },
+  {
+   "name": "Broken Plate",
+   "input": "d+3",
+   "kind": "low",
+   "hits": "l"
+  },
+  {
+   "name": "Double Lift Kick",
+   "input": "d+3+4",
+   "kind": "launcher",
+   "hits": "m,h"
+  },
+  {
+   "name": "Malicious Mace",
+   "input": "d/b+2",
+   "kind": "low",
+   "hits": "l"
+  },
+  {
+   "name": "Bloody Knife",
+   "input": "b+1",
+   "kind": "poke",
+   "hits": "m"
+  },
+  {
+   "name": "Parting Wave",
+   "input": "b+1,D/F",
+   "kind": "string",
+   "hits": "m"
+  },
+  {
+   "name": "Uraken",
+   "input": "b+2",
+   "kind": "poke",
+   "hits": "h"
+  },
+  {
+   "name": "Back Fist to Side High Kick",
+   "input": "b+2,3",
+   "kind": "string",
+   "hits": "h,h"
+  },
+  {
+   "name": "Hell Scraper",
+   "input": "b+2,4,2,1,2",
+   "kind": "string",
+   "hits": "h,h,m,m,m"
+  },
+  {
+   "name": "Demon Steel Pedal",
+   "input": "b+4",
+   "kind": "poke",
+   "hits": "m"
+  },
+  {
+   "name": "Infinite Power",
+   "input": "b+1+2",
+   "kind": "special"
+  },
+  {
+   "name": "Demon's Spear",
+   "text": "b+1+2, holding the buttons",
+   "kind": "power",
+   "hits": "!"
+  },
+  {
+   "name": "Lightning Uppercut",
+   "input": "b+1+4",
+   "kind": "power",
+   "hits": "!"
+  },
+  {
+   "name": "Lightning Screw Uppercut",
+   "input": "B+1+4",
+   "kind": "power",
+   "hits": "!"
+  },
+  {
+   "name": "Decapitating Sword",
+   "input": "u/b+2",
+   "kind": "poke",
+   "hits": "h"
+  },
+  {
+   "name": "Rising Sun",
+   "input": "u+4,4",
+   "kind": "string",
+   "hits": "m,l"
+  },
+  {
+   "name": "Roundhouse to Triple Spin Kick",
+   "input": "u+4,4,4,4",
+   "kind": "string",
+   "hits": "m,l,l,m"
+  },
+  {
+   "name": "Wraith Kick",
+   "input": "u/f+4",
+   "kind": "launcher",
+   "hits": "m"
+  },
+  {
+   "name": "High Pounce",
+   "input": "u/f+2+4",
+   "kind": "power",
+   "hits": "m",
+   "note": "Or u or u/b"
+  },
+  {
+   "name": "Demon's Paw",
+   "input": "f,f+2",
+   "kind": "power",
+   "hits": "m"
+  },
+  {
+   "name": "Demon Cyclone",
+   "input": "f,f+3,1,3",
+   "kind": "string",
+   "hits": "m,h,l"
+  },
+  {
+   "name": "Hell Spiral",
+   "input": "f,f+3,1,4",
+   "kind": "string",
+   "hits": "m,h,m"
+  },
+  {
+   "name": "Laser Cannon",
+   "input": "b,f+2,1,2",
+   "kind": "string",
+   "hits": "m,m,m"
+  },
+  {
+   "name": "Laser Scraper",
+   "input": "b,f+2,1,d/f+2",
+   "kind": "string",
+   "hits": "m,m,m"
+  },
+  {
+   "name": "Laser Crush",
+   "input": "b,f+2,1,4",
+   "kind": "string",
+   "hits": "m,m,m"
+  },
+  {
+   "name": "Rising Uppercut",
+   "input": "f,n,d,d/f+2",
+   "kind": "launcher",
+   "hits": "h"
+  },
+  {
+   "name": "Dragon Uppercut",
+   "input": "f,n,d,d/f+1",
+   "kind": "launcher",
+   "hits": "m"
+  },
+  {
+   "name": "Heaven's Door",
+   "input": "f,n,d,d/f+1,u/f",
+   "kind": "string",
+   "hits": "m",
+   "note": "Only when the uppercut hits"
+  },
+  {
+   "name": "Dragon Uppercut to Middle Kick",
+   "input": "f,n,d,d/f+1,3",
+   "kind": "string",
+   "hits": "m,m"
+  },
+  {
+   "name": "Dragon Uppercut to Spinning Low Kick",
+   "input": "f,n,d,d/f+1,4",
+   "kind": "string",
+   "hits": "m,l"
+  },
+  {
+   "name": "Demon's Hoof",
+   "input": "f,n,d,d/f+3",
+   "kind": "poke",
+   "hits": "m"
+  },
+  {
+   "name": "Demon's Tail",
+   "input": "f,n,d,D/F+3",
+   "kind": "low",
+   "hits": "l"
+  },
+  {
+   "name": "Spinning Demon",
+   "input": "f,n,d,d/f+4,4",
+   "kind": "string",
+   "hits": "l,m"
+  },
+  {
+   "name": "Leaping Side Kick",
+   "input": "f,f,f+3",
+   "kind": "power",
+   "hits": "m",
+   "note": "Or f,N,d,d/f,U/F+3"
+  },
+  {
+   "name": "Twin Pistons",
+   "input": "WS+1,2",
+   "kind": "launcher",
+   "hits": "m,m"
+  },
+  {
+   "name": "Uppercut",
+   "input": "WS+2",
+   "kind": "poke",
+   "hits": "m"
+  },
+  {
+   "name": "Tsunami Kick",
+   "input": "WS+4,4",
+   "kind": "string",
+   "hits": "m,m"
+  },
+  {
+   "name": "Devil Twister",
+   "input": "SS+2",
+   "kind": "power",
+   "hits": "m"
+  },
+  {
+   "name": "Hellfire Incinerator",
+   "input": "d/f+1+2",
+   "kind": "special",
+   "hits": "l",
+   "when": "Opponent on the ground"
+  },
+  {
+   "name": "Rising Uppercut",
+   "text": "f, N, d, d/f+2 (press at the same time)",
+   "kind": "special",
+   "hits": "h"
+  },
+  {
+   "name": "10 hit combo 1",
+   "input": "3,2,4,3,1+4,2,2,1,2",
+   "kind": "string",
+   "hits": "h,h,m,h,l,h,h,m,m,m"
+  },
+  {
+   "name": "10 hit combo 2",
+   "input": "3,2,4,3,1+4,2,1",
+   "kind": "string",
+   "hits": "h,h,m,h,l,h,h,m"
+  },
+  {
+   "name": "10 hit combo 3",
+   "input": "b+2,4,4,4,4,2,1+4,2,1",
+   "kind": "string",
+   "hits": "h,h,m,l,m,m,l,h,h,m"
+  },
+  {
+   "name": "10 hit combo 4",
+   "input": "b+2,4,4,4,4,2,1+4,2,d+3+4",
+   "kind": "string",
+   "hits": "h,h,m,l,m,m,l,h,h,l,h"
+  },
+  {
+   "name": "10 hit combo 5",
+   "input": "f,f,n,2,1,2,2,3,4,4,1,2,1",
+   "kind": "string",
+   "hits": "h,h,h,h,m,m,l,h,m,m"
+  },
+  {
+   "name": "10 hit combo 6",
+   "input": "f,f,n,2,1,2,2,3,4,4,3,2,1",
+   "kind": "string",
+   "hits": "h,h,h,h,m,m,l,l,m,!"
+  },
+  {
+   "name": "10 hit combo 7",
+   "input": "f,f,n,2,1,4,4,2,4,3,2,1",
+   "kind": "string",
+   "hits": "h,h,m,m,l,m,l,m,!"
+  }
+ ]
+}

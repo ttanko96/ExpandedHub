@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 const userData = vi.hoisted(() => ({ dir: '' }))
 vi.mock('electron', () => ({ app: { getPath: () => userData.dir, getVersion: () => '0.0.0-test' }, shell: {} }))
 
-import { decodePortrait, PORTRAIT_FILES, PORTRAIT_HEIGHT, PORTRAIT_WIDTH } from '../src/shared/dojo-portraits'
+import { decodePortrait, JUI_PORTRAIT_FILES, juiPortrait, PORTRAIT_FILES, PORTRAIT_HEIGHT, PORTRAIT_WIDTH } from '../src/shared/dojo-portraits'
 import { decodePng, encodePng } from '../src/main/services/dojo/png'
 import { PortraitService } from '../src/main/services/dojo/portrait-service'
 import { tempDir } from './helpers'
@@ -206,5 +206,59 @@ describe('portrait service', () => {
     expect(found.portraits.anna).toBeDefined()
     expect(found.portraits.gon).toBeUndefined()
     expect(found.portraits['dr-b']).toBeUndefined()
+  })
+
+  it("takes Devil Jin's portrait from his DR interface pack", async () => {
+    const { service, mods, cache } = setup()
+    writeFileSync(join(mods, JUI_PORTRAIT_FILES['devil-jin']!), juiFile())
+    const found = await service.list()
+    expect(found.portraits['devil-jin']).toMatch(/^expandedhub-media:\/\/portrait\/devil-jin\.png\?v=/)
+    const png = decodePng(readFileSync(join(cache, 'devil-jin.png')))!
+    expect([png.width, png.height]).toEqual([W, H])
+    expect(await service.path('devil-jin.png')).toBe(join(cache, 'devil-jin.png'))
+  })
+})
+
+/**
+ * A DR interface pack as Tekken 3 Expanded writes it (tools/psp/dr_ui.py): the JUI1 header, then a
+ * 126 x 252 8-bit TIM, transparent but for one red texel at (63, 10) (palette entry 1). Only the
+ * first of its five images is written: the portrait is all the Dojo reads.
+ */
+function juiFile(): Buffer {
+  const w = 126
+  const tim = Buffer.alloc(544 + w * H)
+  tim.writeUInt32LE(16, 0)
+  tim.writeUInt32LE(9, 4)
+  tim.writeUInt32LE(524, 8)
+  tim.writeUInt16LE(256, 16)
+  tim.writeUInt16LE(1, 18)
+  tim.writeUInt16LE(31, 20 + 2) // palette entry 1: pure red
+  tim.writeUInt32LE(12 + w * H, 532)
+  tim.writeUInt16LE(w / 2, 540)
+  tim.writeUInt16LE(H, 542)
+  tim[544 + 10 * w + 63] = 1
+  const head = Buffer.alloc(56)
+  head.writeUInt32LE(0x3149554a, 0)
+  head.writeUInt32LE(1, 4)
+  head.writeUInt32LE(5, 8)
+  head.writeUInt32LE(56 + tim.length, 12)
+  head.writeUInt32LE(56, 16)
+  head.writeUInt32LE(tim.length, 20)
+  return Buffer.concat([head, tim])
+}
+
+describe('DR interface pack portraits', () => {
+  it('decodes the palette, keeps entry 0 transparent and stretches it like TMST', () => {
+    const rgba = juiPortrait(juiFile())!
+    const at = (x: number, y: number) => Array.from(rgba.subarray((y * W + x) * 4, (y * W + x) * 4 + 4))
+    expect(at(84, 10)).toEqual([255, 0, 0, 255])
+    expect(at(0, 0)).toEqual([0, 0, 0, 0])
+  })
+
+  it('refuses anything else', () => {
+    expect(juiPortrait(new Uint8Array(100))).toBeNull()
+    const broken = juiFile()
+    broken.writeUInt32LE(8, 56 + 4) // 4 bits a texel: not the portrait
+    expect(juiPortrait(broken)).toBeNull()
   })
 })

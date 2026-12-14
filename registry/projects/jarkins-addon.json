@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "id": "jarkins-addon",
+  "name": "Jarkins Add-On",
+  "tagline": "Costume packs and a training overlay for Tekken 3 Expanded",
+  "description": "An add-on for Tekken 3 Expanded: Jarkins Lab (input display in Practice, damage readouts in real matches, fun toggles) and skin mods — costume packs for the stock fighters and the guest characters, in the select screen's costume gallery. The packs are written from your own copy of the game. The hub installs it into Tekken 3 Expanded and builds the game again with it; turn the mods on in the game's Mods page under Jarkins. Alpha.",
+  "developer": {
+    "name": "Jarkins",
+    "url": "https://github.com/Jarkins556"
+  },
+  "repository": {
+    "provider": "github",
+    "owner": "Jarkins556",
+    "name": "Jarkins-Add-Ons-for-Tekken-3-Expanded",
+    "includePrereleases": true
+  },
+  "labels": [
+    {
+      "text": "TEKKEN 3 EXPANDED",
+      "kind": "platform",
+      "hint": "Installed into Tekken 3 Expanded's addons folder"
+    },
+    {
+      "text": "ADD-ON",
+      "kind": "info"
+    },
+    {
+      "text": "ALPHA",
+      "kind": "info",
+      "hint": "Early version: mods may still change"
+    }
+  ],
+  "artwork": {
+    "accent": "#dc2626",
+    "accent2": "#2563eb",
+    "monogram": "JRK"
+  },
+  "order": 25,
+  "howToPlay": [
+    {"title": "Install Tekken 3 Expanded first", "detail": "Jarkins is an add-on: it goes inside Tekken 3 Expanded. TMST is not needed.", "project": "tekken3-expanded"},
+    {"title": "Click Install", "detail": "Allow the scripts when asked. The costume packs are written from your game files and Tekken 3 Expanded is built again with the add-on, so this takes a while."},
+    {"title": "Turn on the mods", "detail": "Open Tekken 3 Expanded, click Play, then Mods → Jarkins: tick what you want and restart the game.", "project": "tekken3-expanded"},
+    {"title": "Uninstalled Jarkins?", "detail": "Click Build again on Tekken 3 Expanded to take it out of the game.", "project": "tekken3-expanded"}
+  ],
+  "install": {
+    "strategy": "script",
+    "supportedPlatforms": [
+      "win32",
+      "linux"
+    ],
+    "dependsOn": [
+      "tekken3-expanded"
+    ],
+    "installInto": {
+      "project": "tekken3-expanded",
+      "subdir": "addons/jarkins"
+    },
+    "detect": {
+      "markers": ["addon.cmake", "setup/jarkins_setup.py"],
+      "version": [{ "file": "addon.cmake", "pattern": "set\\(JARKINS_VERSION \"([^\"]+)\"\\)" }]
+    },
+    "steps": [
+      {
+        "type": "download",
+        "from": "asset",
+        "assetPattern": {
+          "win32": "^Jarkins-.*\\.zip$",
+          "linux": "^Jarkins-.*\\.zip$"
+        }
+      },
+      {
+        "type": "extract"
+      },
+      {
+        "type": "run",
+        "label": "Preparing Jarkins (costume packs, game hooks)",
+        "base": "host",
+        "command": {
+          "win32": ".setup/venv/Scripts/python.exe",
+          "linux": ".setup/venv/bin/python"
+        },
+        "args": [
+          "-u",
+          "setup/jarkins_setup.py",
+          "--no-build"
+        ],
+        "progress": {
+          "patterns": [
+            {
+              "match": "^Jarkins: (.+)",
+              "detail": "$1"
+            }
+          ]
+        },
+        "requiresConsent": true
+      },
+      {
+        "type": "buildHost"
+      },
+      {
+        "type": "finalize"
+      }
+    ]
+  }
+}

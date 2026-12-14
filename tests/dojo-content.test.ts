@@ -27,9 +27,10 @@ const lists = read('movelists').map(({ file, json }) => {
 const listsOf = (id: string) => lists.filter((l) => l.fighter === id)
 
 describe('dojo fighters', () => {
-  it('has the whole Tekken 3 cast and the 18 Tag Tournament fighters, once each', () => {
+  it('has the whole Tekken 3 cast, the 18 Tag Tournament fighters and Devil Jin, once each', () => {
     expect(fighters.filter((f) => f.origin === 't3').length).toBe(23)
     expect(fighters.filter((f) => f.origin === 'ttt').length).toBe(18)
+    expect(fighters.filter((f) => f.origin === 't5dr').map((f) => f.id)).toEqual(['devil-jin'])
     expect(ids.size).toBe(fighters.length)
     expect(new Set(fighters.map((f) => f.order)).size).toBe(fighters.length)
   })
@@ -48,14 +49,14 @@ describe('dojo fighters', () => {
         expect(ids.has(f.movesFrom), f.id).toBe(true)
         expect(listsOf(f.id), `${f.id} borrows its lists`).toEqual([])
       }
-      const own = f.origin === 'ttt' ? 'ttt' : 't3'
+      const own = f.origin
       expect(listsOf(f.movesFrom ?? f.id).some((l) => l.game === own), f.id).toBe(true)
     }
   })
 
   it('points signatures at a drawable move of their first list', () => {
     for (const f of fighters.filter((x) => x.signature)) {
-      const own = f.origin === 'ttt' ? 'ttt' : 't3'
+      const own = f.origin
       const list = listsOf(f.movesFrom ?? f.id).find((l) => l.game === own)!
       expect(list.moves.some((m) => m.name === f.signature && m.input), `${f.id}: ${f.signature}`).toBe(true)
     }
@@ -91,8 +92,8 @@ describe('dojo move lists', () => {
     expect(drawable).toBeGreaterThan(3000)
   })
 
-  it("give Jin his Tekken 5 DR moveset, Tekken 3 Expanded's third MOVESET choice", () => {
-    expect(lists.filter((l) => l.game === 't5dr').map((l) => l.fighter)).toEqual(['jin'])
+  it("give Jin and Paul their Tekken 5 DR moveset, Tekken 3 Expanded's third MOVESET choice, and Devil Jin his own", () => {
+    expect(lists.filter((l) => l.game === 't5dr').map((l) => l.fighter).sort()).toEqual(['devil-jin', 'jin', 'paul'])
   })
 
   it('give the TTT moveset to the 18 fighters with a MOVESET card in Tekken 3 Expanded', () => {

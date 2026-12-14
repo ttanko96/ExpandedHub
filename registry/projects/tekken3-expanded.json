@@ -66,6 +66,9 @@
   ],
   "install": {
     "strategy": "script",
+    "detect": {
+      "version": [{ "file": "README.md", "pattern": "^\\*\\*From .+ to v?(\\d+\\.\\d+(?:\\.\\d+)?):\\*\\*" }]
+    },
     "supportedPlatforms": [
       "win32",
       "darwin",
@@ -75,15 +78,17 @@
       {
         "id": "python",
         "name": "Python 3.10–3.15",
-        "detect": "py -3 --version",
+        "detect": { "win32": "py -3 --version", "darwin": "python3 --version", "linux": "python3 --version" },
         "minVersion": "3.10",
         "url": "https://www.python.org/downloads/",
         "pick": {
           "kind": "file",
           "markers": [
-            "python.exe"
+            "python.exe",
+            "python3",
+            "python"
           ],
-          "hint": "python.exe of a Python 3.10 or newer"
+          "hint": "python.exe (Windows) or python3 (Linux, macOS) of a Python 3.10 or newer"
         },
         "provision": {
           "version": "3.13.17",
@@ -111,6 +116,34 @@
         "platforms": [
           "win32"
         ]
+      },
+      {
+        "id": "cmake",
+        "name": "CMake",
+        "detect": "cmake --version",
+        "url": "https://github.com/omarma/tekken3-expanded#linux",
+        "platforms": ["darwin", "linux"]
+      },
+      {
+        "id": "ninja",
+        "name": "Ninja",
+        "detect": "ninja --version",
+        "url": "https://github.com/omarma/tekken3-expanded#linux",
+        "platforms": ["darwin", "linux"]
+      },
+      {
+        "id": "cc",
+        "name": "A C and C++ compiler",
+        "detect": "cc --version",
+        "url": "https://github.com/omarma/tekken3-expanded#linux",
+        "platforms": ["darwin", "linux"]
+      },
+      {
+        "id": "pkg-config",
+        "name": "pkg-config (and the X11, audio and udev development files)",
+        "detect": "pkg-config --version",
+        "url": "https://github.com/omarma/tekken3-expanded#linux",
+        "platforms": ["linux"]
       }
     ],
     "sources": [
@@ -257,7 +290,8 @@
       {
         "type": "locateOutput",
         "patterns": [
-          "build-release/Tekken_3_Expanded.exe"
+          "build-release/Tekken_3_Expanded.exe",
+          "build-release/Tekken_3_Expanded"
         ],
         "required": true
       },
@@ -265,9 +299,73 @@
         "type": "finalize"
       }
     ],
+    "extras": [
+      {
+        "id": "android-apk",
+        "name": "Android APK",
+        "description": "Builds Tekken 3 Expanded for Android phones (arm64) from your finished PC build: the same game, mods, TTT characters and disc, packed into Tekken3Expanded.apk and signed. The APK is written to the Android APK output folder (Settings → Directories).",
+        "needs": [
+          "Tekken 3 Expanded built on this PC (Install or Build on its page) — the APK packs that build",
+          "About 7 GB of free disk space in the Tekken 3 Expanded folder the first time (Android tools, a portable Java), then about 3 GB",
+          "The Android tools are downloaded once into Tekken 3 Expanded's .setup/android (checked against Google's checksums)",
+          "Keep .setup/android/release.keystore: a phone only takes an update signed with the same key",
+          "An arm64 Android phone (Android 9 or newer) to install it on"
+        ],
+        "addFiles": {
+          "assetPattern": "-Android\\.zip$",
+          "marker": "tools/android/make_apk.py"
+        },
+        "steps": [
+          {
+            "type": "run",
+            "label": "Building the Android APK",
+            "command": {
+              "win32": ".setup/venv/Scripts/python.exe",
+              "darwin": ".setup/venv/bin/python",
+              "linux": ".setup/venv/bin/python"
+            },
+            "args": [
+              "-u",
+              "tools/android/make_apk.py",
+              "--out",
+              "${apkOutput}/Tekken3Expanded.apk"
+            ],
+            "env": {
+              "PYTHONUTF8": "1"
+            },
+            "progress": {
+              "patterns": [
+                {
+                  "match": "^((?:Downloading|Unpacking) the Android tools: [^ ]+(?: [^ ]+)*?)(?:  .*)?$",
+                  "message": "$1"
+                },
+                {
+                  "match": "^\\[(\\d+)/(\\d+)\\] ",
+                  "message": "Compiling the Android game (step $1 of $2)",
+                  "log": false
+                },
+                {
+                  "match": "^(Building the Android game)",
+                  "message": "$1"
+                },
+                {
+                  "match": "^APK ready: (.+)$",
+                  "detail": "APK ready: $1"
+                }
+              ]
+            }
+          }
+        ],
+        "done": [
+          "${apkOutput}/Tekken3Expanded.apk"
+        ],
+        "doneNote": "Copy Tekken3Expanded.apk to the phone and open it to install (allow installing from this source), or install it over USB with adb install -r. An update installs over the previous one; memory cards are kept."
+      }
+    ],
     "output": {
       "executable": {
-        "win32": "Tekken 3 Expanded.exe"
+        "win32": "Tekken 3 Expanded.exe",
+        "linux": "Tekken 3 Expanded.sh"
       }
     }
   }

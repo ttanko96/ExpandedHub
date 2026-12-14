@@ -2,6 +2,8 @@ import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import {
   decodePortrait,
+  JUI_PORTRAIT_FILES,
+  juiPortrait,
   PORTRAIT_FIGHTERS,
   PORTRAIT_FILES,
   PORTRAIT_HEIGHT,
@@ -79,6 +81,8 @@ export class PortraitService {
     if (dir || tmst) await this.prepareCache()
     if (dir) {
       for (const [fighter, rel] of Object.entries(PORTRAIT_FILES)) await add(fighter, () => this.convert(fighter, join(dir, ...rel.split('/'))))
+      // Devil Jin (Tekken 5 DR Content add-on): from his interface pack, when the add-on is built.
+      for (const [fighter, rel] of Object.entries(JUI_PORTRAIT_FILES)) await add(fighter, () => this.juiPng(fighter, join(dir, ...rel.split('/'))))
     }
     // Anna, Gon and Dr. B: only TMST has them (it lives inside Tekken 3 Expanded, hence the same source).
     if (tmst) {
@@ -113,6 +117,15 @@ export class PortraitService {
     return this.refresh(fighter, src, (data) => {
       const rgba = decodePortrait(data)
       if (!rgba) throw new Error(`${src} is not a ${PORTRAIT_WIDTH} x ${PORTRAIT_HEIGHT} portrait`)
+      return encodePng(rgba, PORTRAIT_WIDTH, PORTRAIT_HEIGHT)
+    })
+  }
+
+  /** A DR character's interface pack, its portrait turned into a PNG. */
+  private juiPng(fighter: string, src: string): Promise<number | null> {
+    return this.refresh(fighter, src, (data) => {
+      const rgba = juiPortrait(data)
+      if (!rgba) throw new Error(`${src} is not a DR interface pack with a portrait`)
       return encodePng(rgba, PORTRAIT_WIDTH, PORTRAIT_HEIGHT)
     })
   }

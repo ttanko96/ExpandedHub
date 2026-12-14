@@ -6,6 +6,7 @@ import type { SourceConfig, SourceValidation } from '@shared/install'
 import type { GameDefinition } from '@shared/registry-schema'
 import { JsonStore } from '../json-store'
 import { paths } from '../paths'
+import { readCueTrack1, type Track1 } from './cue'
 import { readDiscSerial } from './disc-id'
 import type { RegistryService } from '../registry-service'
 
@@ -17,7 +18,8 @@ import type { RegistryService } from '../registry-service'
  * Validation strategy, chosen by file type:
  * - `.zip` (MAME ROM sets): SHA-1 of every member; any known hash matches.
  *   Member names differ between MAME versions, contents do not.
- * - `.cue`: SHA-1 of the first `.bin` it references (Redump track 1).
+ * - `.cue`: SHA-1 of track 1 (Redump): the first `.bin` of a split dump, or
+ *   track 1's bytes of a single-file dump. A `.bin` with such a cue beside it, alike.
  * - anything else: SHA-1 of the whole file.
  */
 export class SourcesService {
@@ -118,15 +120,19 @@ export class SourcesService {
     }
 
     let target = path
+    // Track 1's bytes: the whole file in a split dump, a slice of the one .bin in a single-file dump.
+    let track1: Track1 | null = null
     if (ext === 'cue') {
-      const bin = await firstCueFile(path)
-      if (!bin) return { verdict: 'invalid', message: 'The .cue sheet references no data file', checkedAt: now() }
+      track1 = await readCueTrack1(path)
+      if (!track1) return { verdict: 'invalid', message: 'The .cue sheet references no data file', checkedAt: now() }
       try {
-        await fs.access(bin)
+        await fs.access(track1.file)
       } catch {
-        return { verdict: 'invalid', message: `The .cue sheet points to a missing file: ${bin}`, checkedAt: now() }
+        return { verdict: 'invalid', message: `The .cue sheet points to a missing file: ${track1.file}`, checkedAt: now() }
       }
-      target = bin
+      target = track1.file
+    } else if (ext === 'bin') {
+      track1 = await siblingCueTrack1(path)
     }
 
     // Which disc it is, by its serial number: any version or dump format (not a compressed .chd).
@@ -156,13 +162,15 @@ export class SourcesService {
       if (unknownSerial) return { verdict: 'mismatch', message: unknownSerial, checkedAt: now() }
       return { verdict: 'unverified', message: serial ? `Disc ${serial} (no reference checksum to compare with)` : 'Accepted (no reference hash for this format)', checkedAt: now() }
     }
-    const sha = await sha1File(target)
+    const sha = await sha1File(target, track1 && (track1.start > 0 || track1.end !== null) ? track1 : undefined)
     if (known.has(sha)) return { verdict: 'verified', message: `Matches ${known.get(sha)}`, matched: known.get(sha), checkedAt: now() }
+    // The right disc by its serial, dumped another way: the projects read it like the known dump.
+    if (disc) return { verdict: 'identified', message: `${disc}, by its serial (another dump than the one the hub knows)`, matched: disc, checkedAt: now() }
     return {
       verdict: 'mismatch',
       message:
         unknownSerial ??
-        `${disc ? `${disc}, but not the dump the hub knows` : 'Not the expected dump'}. A single .bin holding every track, or another version, may still work — the project will tell.`,
+        `Not the expected dump. A single .bin holding every track (choose its .cue), or another version, may still work — the project will tell.`,
       checkedAt: now()
     }
   }
@@ -187,18 +195,32 @@ export class SourcesService {
 
 const now = () => new Date().toISOString()
 
-async function sha1File(path: string): Promise<string> {
+async function sha1File(path: string, range?: { start: number; end: number | null }): Promise<string> {
   const h = createHash('sha1')
-  for await (const chunk of createReadStream(path)) h.update(chunk as Buffer)
+  const opts = range ? { start: range.start, ...(range.end !== null ? { end: range.end - 1 } : {}) } : undefined
+  for await (const chunk of createReadStream(path, opts)) h.update(chunk as Buffer)
   return h.digest('hex')
 }
 
-/** Path of the first FILE referenced by a cue sheet, resolved next to the sheet. */
-async function firstCueFile(cuePath: string): Promise<string | null> {
-  const text = await fs.readFile(cuePath, 'utf8')
-  const m = /^\s*FILE\s+(?:"([^"]+)"|(\S+))/im.exec(text)
-  const name = m?.[1] ?? m?.[2]
-  return name ? resolve(dirname(cuePath), name) : null
+/** Track 1 of a .bin chosen on its own, from a cue sheet beside it that names it first. */
+async function siblingCueTrack1(binPath: string): Promise<Track1 | null> {
+  const dir = dirname(binPath)
+  let names: string[]
+  try {
+    names = await fs.readdir(dir)
+  } catch {
+    return null
+  }
+  const self = resolve(binPath).toLowerCase()
+  for (const name of names.filter((n) => extname(n).toLowerCase() === '.cue')) {
+    try {
+      const t = await readCueTrack1(join(dir, name))
+      if (t && t.file.toLowerCase() === self) return t
+    } catch {
+      // An unreadable sheet beside it: not this file's.
+    }
+  }
+  return null
 }
 
 function zipMemberSha1s(path: string): Promise<string[]> {

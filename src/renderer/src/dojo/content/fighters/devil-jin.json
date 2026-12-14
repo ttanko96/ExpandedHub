@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "devil-jin",
+  "name": "Devil Jin",
+  "origin": "t5dr",
+  "style": "Mishima-style karate, possessed by the Devil Gene",
+  "country": "Japan",
+  "tagline": "Jin with the curse let loose: horns, black wings and a beam from the brow.",
+  "accent": "#7f1d1d",
+  "order": 2010,
+  "signature": "Laser Cannon"
+}

@@ -64,12 +64,12 @@ export interface Moveset {
 /**
  * The move lists a fighter can be played with (or those of the fighter they borrow from): the game
  * they come from first, then for Tekken 3's cast the Tag Tournament moveset of Tekken 3 Expanded's
- * MOVESET card.
+ * MOVESET card (and, for Jin and Paul, its Tekken 5 DR one).
  */
 export function movesetsOf(f: DojoFighter): Moveset[] {
   const owner = f.movesFrom ?? f.id
   const lists = MOVELISTS.filter((l) => l.fighter === owner)
-  const own = f.origin === 'ttt' ? 'ttt' : 't3'
+  const own: MovesetId = f.origin
   // Their own game's list first, then the MOVESET card's choices in its order.
   const rank = (g: MovesetId) => (g === own ? 0 : g === 'ttt' ? 1 : 2)
   lists.sort((a, b) => rank(a.game) - rank(b.game))
@@ -80,7 +80,9 @@ export function movesetsOf(f: DojoFighter): Moveset[] {
       l.game === 't3'
         ? 'The moves of Tekken 3 itself'
         : l.game === 't5dr'
-          ? 'The third choice on the MOVESET card, with Tekken 3 Expanded’s Tekken 5 DR Content add-on'
+          ? own === 't5dr'
+            ? 'Their Tekken 5 DR moves, with Tekken 3 Expanded’s Tekken 5 DR Content add-on'
+            : 'The third choice on the MOVESET card, with Tekken 3 Expanded’s Tekken 5 DR Content add-on'
           : own === 'ttt'
             ? 'Their Tag Tournament moves, as Tekken 3 Expanded plays them'
             : 'Picked on the MOVESET card in Tekken 3 Expanded',

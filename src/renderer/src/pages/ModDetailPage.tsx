@@ -13,7 +13,7 @@ import { SourceRow } from '../components/install/SourceRow'
 import { resolveDownload } from '@shared/assets'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { isInstallable, type InstallStep, type InstallStrategy } from '@shared/registry-schema'
+import { availableOn, isInstallable, osName, type InstallStep, type InstallStrategy } from '@shared/registry-schema'
 import { projectActions } from '../components/mods/actions'
 import { VersionLine } from '../components/mods/VersionLine'
 import { Button } from '../components/ui/Button'
@@ -110,7 +110,10 @@ export function ModDetailPage() {
   const plan = resolveDownload(project, state?.latest ?? null, appInfo?.platform ?? 'win32')
   const meta = STATUS_META[status]
   const gameName = (gid: string) => games.find((g) => g.id === gid)
-  const installable = isInstallable(project)
+  const platform = appInfo?.platform ?? 'win32'
+  // No version for this OS (a Windows-only project on Linux): shown, never installed.
+  const available = availableOn(project, platform)
+  const installable = isInstallable(project) && available
   const install = project.install
   const hasBuild = install?.steps.some((st) => st.type === 'run' || st.type === 'pythonVenv' || st.type === 'buildHost') ?? false
   // Add-ons or game files changed since the last build: Build again brings them in.
@@ -131,7 +134,7 @@ export function ModDetailPage() {
       <section
         className="relative overflow-hidden border-b border-line/[0.06]"
         style={{
-          background: `radial-gradient(60% 140% at 0% 0%, ${project.artwork.accent}26 0%, transparent 60%), linear-gradient(180deg, var(--color-ink-850), var(--color-ink-900))`
+          background: `${project.artwork.accent2 ? `radial-gradient(60% 140% at 100% 0%, ${project.artwork.accent2}26 0%, transparent 60%), ` : ''}radial-gradient(60% 140% at 0% 0%, ${project.artwork.accent}26 0%, transparent 60%), linear-gradient(180deg, var(--color-ink-850), var(--color-ink-900))`
         }}
       >
         <div className="mx-auto max-w-[1280px] px-8 pb-8 pt-6">
@@ -149,7 +152,13 @@ export function ModDetailPage() {
               ) : installable ? (
                 <StatusBadge status={status} />
               ) : (
-                <ListingBadge kind="manual" />
+                <ListingBadge kind={available ? 'manual' : 'unavailable'} os={osName(platform)} />
+              )}
+              {!available && (
+                <p className="mt-2 max-w-2xl text-[13px] text-amber-200/80">
+                  {project.name} is made for {project.install!.supportedPlatforms.map(osName).join(' and ')} only and cannot be installed or played on{' '}
+                  {osName(platform)}. Its repository may have news of a {osName(platform)} version.
+                </p>
               )}
               <h1 className="mt-3 font-display text-[44px] font-bold uppercase italic leading-none tracking-[0.02em] text-fg">
                 {project.name}
@@ -247,7 +256,8 @@ export function ModDetailPage() {
             <Panel title="Extras">
               <div className="flex flex-col gap-3">
                 {install!.extras.map((x) => {
-                  const done = extras.find((e) => e.id === x.id)?.done ?? false
+                  const status = extras.find((e) => e.id === x.id)
+                  const done = status?.done ?? false
                   const making = busyOp?.extraId === x.id
                   return (
                     <div key={x.id} className="rounded-xl border border-line/[0.06] bg-ink-800/60 p-4">
@@ -270,6 +280,17 @@ export function ModDetailPage() {
                             </ul>
                           )}
                         </div>
+                        {done && status?.folder && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            icon={<FolderOpen size={14} />}
+                            title={status.folder}
+                            onClick={() => void window.hub.app.openPath(status.folder!)}
+                          >
+                            Open folder
+                          </Button>
+                        )}
                         <Button
                           size="sm"
                           variant={done ? 'secondary' : 'primary'}
@@ -478,6 +499,7 @@ export function ModDetailPage() {
                     Your own installation: the hub plays and updates it in this folder, and Uninstall never deletes it.
                     {state.installed.versionSource === 'unknown' && ' Its version could not be told, so the latest release is offered as an update.'}
                     {state.installed.versionSource === 'git' && ' Version read from its git checkout; Check for updates reads it again.'}
+                    {state.installed.versionSource === 'folder' && " Version read from the folder's name."}
                   </span>
                 </div>
               )}
@@ -652,7 +674,7 @@ export function ModDetailPage() {
               <Dt>Checked</Dt>
               <Dd>{relativeTime(state?.checkedAt)}</Dd>
               <Dt>Platforms</Dt>
-              <Dd>{install ? install.supportedPlatforms.map((p) => ({ win32: 'Windows', darwin: 'macOS', linux: 'Linux' })[p]).join(', ') : '—'}</Dd>
+              <Dd>{install ? install.supportedPlatforms.map(osName).join(', ') : '—'}</Dd>
             </dl>
           </Panel>
         </aside>

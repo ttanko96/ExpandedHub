@@ -5,8 +5,8 @@ installs, updates and launches the projects for you, and keeps the hub itself up
 
 ## Installation
 
-**Requirements:** Windows 10 or 11 (64-bit) and an internet connection. ExpandedHub runs only
-on Windows for now; macOS and Linux are not supported yet.
+**Requirements:** Windows 10 or 11 (64-bit), or a 64-bit Linux desktop, and an internet
+connection. macOS is not supported yet.
 The hub does not ship any game data: projects that need Tekken 3 use your own disc image or ROM set.
 
 1. Open the [latest release](https://github.com/ttanko96/ExpandedHub/releases/latest) and
@@ -16,6 +16,14 @@ The hub does not ship any game data: projects that need Tekken 3 use your own di
    administrator rights are needed, and it creates desktop and Start menu shortcuts.
 4. Start **ExpandedHub**. On first run it asks where your own game files are. You can skip
    this and set them later in **Settings → ISO Management**.
+
+**Linux:** download `ExpandedHub-<version>-x86_64.AppImage`, make it executable
+(`chmod +x ExpandedHub-*.AppImage`) and run it. On Linux the hub installs each project's Linux
+version; a project made for Windows only (Tekken3Recompiled) is listed as
+**Not available for Linux**. Tools the hub cannot download for Linux (Python, FFmpeg, and the
+compilers Tekken 3 Expanded builds with) come from your distribution's package manager; the
+install dialog lists what is missing. The AppImage updates itself like the Windows installer.
+Settings and logs are in `~/.config/ExpandedHub`.
 
 **"Windows protected your PC":** the builds are not code-signed yet, so SmartScreen may warn
 on first run. Click **More info → Run anyway**. Only do this for files from this repository's
@@ -44,6 +52,7 @@ npm run dev        # development with hot reload
 npm test           # unit tests (vitest)
 npm run build      # typecheck + tests + production bundle in out/
 npm run dist       # setup .exe and setup .zip in dist/ (electron-builder)
+npm run dist:linux # Linux AppImage in dist/ (on Linux: Windows cannot make the AppImage's symlinks)
 ```
 
 If `npm run dist` fails with "Cannot create symbolic link" while extracting `winCodeSign`,
@@ -52,7 +61,10 @@ run it once from an administrator terminal or enable Windows Developer Mode.
 **Releasing:** bump `version` in `package.json`, run `npm run dist`, and publish a GitHub
 release tagged `v<version>` with `ExpandedHub-Setup-<version>.exe`, its `.blockmap` and
 `ExpandedHub-Setup-<version>.zip` attached. The hub's self-updater downloads the `.exe` from the
-latest release of `ttanko96/ExpandedHub`, so it must be attached as is.
+latest release of `ttanko96/ExpandedHub`, so it must be attached as is. Publishing the release
+starts the **Linux AppImage** workflow (`.github/workflows/linux-appimage.yml`), which tests and
+builds the hub on Linux and attaches `ExpandedHub-<version>-x86_64.AppImage`; Linux copies update
+from that file. For an older tag, run the workflow by hand with the tag.
 
 ## Adding a project
 

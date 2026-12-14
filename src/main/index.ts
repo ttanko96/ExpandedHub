@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isAllowedExternalUrl, registerIpc } from './ipc/register'
 import { createServices } from './services'
+import { setLinuxAutostart } from './services/linux-autostart'
 import { log, setDebug } from './services/logger'
 import { loadWindowState, trackWindowState } from './services/window-state'
 
@@ -102,6 +103,8 @@ async function applySystemSettings(): Promise<void> {
   // Only the installed app registers itself; a dev build would register the bare Electron binary.
   if (app.isPackaged && process.platform !== 'linux') {
     app.setLoginItemSettings({ openAtLogin: s.general.launchOnStartup })
+  } else if (app.isPackaged && process.env.APPIMAGE) {
+    await setLinuxAutostart(s.general.launchOnStartup, process.env.APPIMAGE).catch((e) => log('warn', 'Could not update the autostart entry', e))
   }
 }
 

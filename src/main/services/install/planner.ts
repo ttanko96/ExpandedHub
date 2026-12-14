@@ -5,7 +5,7 @@ import { sourceFit } from '@shared/source-fit'
 import type { ExtraStatus, Preflight, PreflightScript, ReleaseChoice, SourceConfig } from '@shared/install'
 import { isInstallable, type InstallableProject, type OsPlatform, type ProjectExtra, type RunArg, type ToolRequirement } from '@shared/registry-schema'
 import type { InstalledService } from '../installed-service'
-import type { BuiltWith } from '@shared/types'
+import type { BuiltWith, ReleaseAsset } from '@shared/types'
 import { builtWith } from './built-with'
 import { findOutputs } from './run-script'
 import type { RegistryService } from '../registry-service'
@@ -108,13 +108,52 @@ export class InstallPlanner {
     return [...project.install.tools.filter((t) => !t.optional && !own.some((o) => o.id === t.id)), ...own]
   }
 
-  /** Which of an installed project's extras have been made (their `done` files exist). */
+  /** Which of an installed project's extras have been made (their `done` files exist), and where. */
   async extras(projectId: string): Promise<ExtraStatus[]> {
     const project = await this.project(projectId)
     const dir = (await this.installed.all())[projectId]?.installPath
+    const dirs = (await this.settings.get()).directories
     return Promise.all(
-      project.install.extras.map(async (x) => ({ id: x.id, done: dir ? (await findOutputs(dir, x.done)).length > 0 : false }))
+      project.install.extras.map(async (x) => {
+        const made = dir ? await findMade(dir, x.done, dirs) : []
+        return made.length ? { id: x.id, done: true, folder: dirname(made[0]) } : { id: x.id, done: false }
+      })
     )
+  }
+
+  /**
+   * The package an extra's `addFiles` downloads into the installation: null when
+   * it has none or its marker is there already; `problem` when the installed
+   * release has no such package.
+   */
+  async addFilesAsset(
+    project: InstallableProject,
+    extraId: string
+  ): Promise<{ asset: ReleaseAsset | null; problem: string | null; into: string } | null> {
+    const add = this.extra(project, extraId).addFiles
+    if (!add) return null
+    // An add-on's part that runs its host's files: the host's release, into the host's folder.
+    const owner = add.host ? (await this.registry.get()).projects.find((p) => p.id === project.install.installInto?.project) : project
+    if (!owner) return null
+    project = owner as InstallableProject
+    const rec = (await this.installed.all())[project.id]
+    if (!rec) return null
+    if (await fs.stat(join(rec.installPath, ...add.marker.split('/'))).then((s) => s.isFile(), () => false)) return null
+    const into = rec.installPath
+    const release = rec.versionSource === 'unknown' ? null : await this.updates.release(project.id, rec.version).catch(() => null)
+    if (!release) {
+      return { asset: null, into, problem: `The installed version of ${project.name} (${rec.version}) is not among its known releases, so its ${add.marker} cannot be added. Update ${project.name}, or refresh the Mods page, then try again.` }
+    }
+    let re: RegExp
+    try {
+      re = new RegExp(add.assetPattern, 'i')
+    } catch {
+      return { asset: null, into, problem: `The registry's package pattern for this part is not valid: ${add.assetPattern}` }
+    }
+    const asset = release.assets.find((a) => re.test(a.name)) ?? null
+    return asset
+      ? { asset, problem: null, into }
+      : { asset: null, into, problem: `${project.name} ${release.version} has no package for this part (${add.assetPattern}). Update ${project.name}, then try again.` }
   }
 
   /** The host project's install folder, for add-ons. */
@@ -132,7 +171,8 @@ export class InstallPlanner {
     const steps = extraId ? this.extra(project, extraId).steps : project.install.steps
     const configured = new Map((await this.sources.list()).map((s) => [s.gameId, s]))
     const toolPaths = await this.tools.paths()
-    const folders = sourceFolders(configured, (await this.settings.get()).directories.temp)
+    const dirs = (await this.settings.get()).directories
+    const folders = sourceFolders(configured, dirs.temp)
     const host = await this.hostDir(project)
     // Steps run by one of the project's tools (`base: "tool"`) are shown, and consented to, by the tool's
     // name: where the program is found may change (the hub may install it first), the step does not.
@@ -172,7 +212,7 @@ export class InstallPlanner {
       const command = s.command[platform]
       if (!command) return []
       if (!s.when.every((id) => (id.startsWith('tool:') ? toolPaths.has(id.slice(5)) : configured.has(id)))) return []
-      const args = resolveArgs(s.args, configured, installDir ?? '<install folder>', toolPaths, folders)
+      const args = resolveArgs(s.args, configured, installDir ?? '<install folder>', toolPaths, folders, dirs)
       // The folders this step's arguments name and really use (a group left out needs none).
       const named = new Set([...JSON.stringify(s.args).matchAll(/\$\{sourceFolder:([a-z0-9-]+)\}/g)].map((m) => m[1]))
       const used = [...folders.values()].filter((f) => named.has(f.gameId) && args.some((a) => a.includes(f.folder)))
@@ -275,6 +315,13 @@ export class InstallPlanner {
       }
     }
 
+    // Files the installation lacks for the extra (the Android build in a PC package): downloaded first.
+    if (extra && installedAll[projectId]) {
+      const add = await this.addFilesAsset(project, extra.id)
+      if (add?.problem) blockers.push(add.problem)
+      else if (add?.asset) warnings.push(`First downloads ${add.asset.name} (${Math.max(1, Math.round(add.asset.size / 1e6))} MB) and adds the files missing from ${add.into}; nothing there is replaced.`)
+    }
+
     const toolDefs = this.toolsFor(project, extra?.id)
     const tools = await this.tools.check(toolDefs)
     // Missing tools the hub can install itself are downloaded first instead of blocking.
@@ -346,7 +393,8 @@ export function resolveArgs(
   configured: Map<string, SourceConfig>,
   installDir: string,
   tools: Map<string, string> = new Map(),
-  folders: Map<string, SourceFolder> = new Map()
+  folders: Map<string, SourceFolder> = new Map(),
+  dirs: OutputDirs = {}
 ): string[] {
   const out: string[] = []
   const has = (id: string) => (id.startsWith('tool:') ? tools.has(id.slice(5)) : configured.has(id))
@@ -354,6 +402,10 @@ export function resolveArgs(
     let drop = false
     const v = a
       .replace(/\$\{installDir\}/g, installDir)
+      .replace(/\$\{apkOutput\}/g, () => {
+        if (!dirs.apkOutput) drop = true
+        return dirs.apkOutput ?? ''
+      })
       .replace(/\$\{source:([a-z0-9-]+)\}/g, (_m, id: string) => {
         const s = configured.get(id)
         if (!s) drop = true
@@ -383,6 +435,30 @@ export function resolveArgs(
     // A group is all or nothing, so a flag never loses its value.
     if (group.every((v): v is string => v !== null)) out.push(...group)
   }
+  return out
+}
+
+/** The hub's own output folders that run arguments and an extra's `done` can name. */
+export interface OutputDirs {
+  /** Settings → Directories → Android APK output: `${apkOutput}`. */
+  apkOutput?: string
+}
+
+/** True when an extra's steps write into the APK output folder (it is made before they run). */
+export const usesApkOutput = (value: unknown) => JSON.stringify(value).includes('${apkOutput}')
+
+/**
+ * The files an extra's `done` patterns find: relative to the install folder, or
+ * under the APK output folder for a pattern starting with `${apkOutput}/`.
+ * Absolute paths, so the page can open the folder they are in.
+ */
+export async function findMade(installDir: string, patterns: string[], dirs: OutputDirs = {}): Promise<string[]> {
+  const out: string[] = []
+  const prefix = '${apkOutput}/'
+  const inInstall = patterns.filter((p) => !p.startsWith(prefix))
+  if (inInstall.length) out.push(...(await findOutputs(installDir, inInstall)).map((r) => join(installDir, ...r.split('/'))))
+  const inApk = patterns.filter((p) => p.startsWith(prefix)).map((p) => p.slice(prefix.length))
+  if (inApk.length && dirs.apkOutput) out.push(...(await findOutputs(dirs.apkOutput, inApk, 0)).map((r) => join(dirs.apkOutput!, ...r.split('/'))))
   return out
 }
 

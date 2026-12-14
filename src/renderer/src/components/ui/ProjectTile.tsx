@@ -3,7 +3,8 @@ import { cx } from '../../lib/format'
 
 /** Project artwork. Falls back to a generated tile from the registry accent color and monogram. */
 export function ProjectTile({ project, size = 'md' }: { project: ProjectDefinition; size?: 'sm' | 'md' | 'lg' }) {
-  const { accent, monogram } = project.artwork
+  const { accent, accent2, monogram } = project.artwork
+  const end = accent2 ?? accent
   const text = monogram ?? project.name.replace(/[^A-Z0-9]/g, '').slice(0, 3)
   return (
     <div
@@ -12,13 +13,13 @@ export function ProjectTile({ project, size = 'md' }: { project: ProjectDefiniti
         size === 'sm' ? 'size-16 rounded-lg' : size === 'md' ? 'size-[104px]' : 'size-[148px]'
       )}
       style={{
-        background: `radial-gradient(120% 90% at 20% 10%, ${accent}55 0%, transparent 60%), linear-gradient(145deg, #1b1b20 0%, #0d0d10 100%)`
+        background: `${accent2 ? `radial-gradient(110% 90% at 90% 100%, ${accent2}55 0%, transparent 60%), ` : ''}radial-gradient(120% 90% at 20% 10%, ${accent}55 0%, transparent 60%), linear-gradient(145deg, #1b1b20 0%, #0d0d10 100%)`
       }}
     >
       {/* diagonal slash, a nod to the Tekken logo */}
       <div
         className="absolute -right-6 top-0 h-full w-10 rotate-[18deg] opacity-80"
-        style={{ background: `linear-gradient(180deg, ${accent}, transparent)` }}
+        style={{ background: accent2 ? `linear-gradient(180deg, ${accent}, ${end})` : `linear-gradient(180deg, ${accent}, transparent)` }}
       />
       <div className="absolute inset-0 bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgba(255,255,255,0.025)_6px_7px)]" />
       <span

@@ -42,6 +42,13 @@ export const SourceRequirement = z.object({
 })
 export type SourceRequirement = z.infer<typeof SourceRequirement>
 
+/** Per-OS string, e.g. an asset name pattern or an executable path. */
+const PerPlatform = z.object({
+  win32: z.string().optional(),
+  darwin: z.string().optional(),
+  linux: z.string().optional()
+})
+
 /** A tool's zip for one OS, pinned by its hash (SHA-512 or SHA-256, hex). */
 export const ToolDownload = z
   .object({
@@ -60,8 +67,12 @@ export type ToolDownload = z.infer<typeof ToolDownload>
 export const ToolRequirement = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  /** Command used to detect the tool, e.g. `cmake --version`. */
-  detect: z.string().optional(),
+  /**
+   * Command used to detect the tool, e.g. `cmake --version`; or one per OS
+   * (`py -3 --version` on Windows, `python3 --version` elsewhere). An OS left
+   * out of a per-OS command has nothing to detect.
+   */
+  detect: z.union([z.string(), PerPlatform]).optional(),
   /** Oldest version that works, compared with the version `detect` prints, e.g. `22.6`. */
   minVersion: z
     .string()
@@ -101,13 +112,6 @@ export const ToolRequirement = z.object({
     .optional()
 }).refine((t) => !t.provision || t.pick, { message: 'A tool the hub installs (provision) needs pick', path: ['provision'] })
 export type ToolRequirement = z.infer<typeof ToolRequirement>
-
-/** Per-OS string, e.g. an asset name pattern or an executable path. */
-const PerPlatform = z.object({
-  win32: z.string().optional(),
-  darwin: z.string().optional(),
-  linux: z.string().optional()
-})
 
 /** A run-step argument: a plain string, or a group added only when its game files are (not) configured. */
 export const RunArg = z.union([
@@ -155,7 +159,8 @@ export const InstallStep = z.discriminatedUnion('type', [
     /** Command per OS, relative to the install directory (a file shipped by the project). */
     command: PerPlatform,
     /**
-     * Arguments. Placeholders: `${installDir}`, and `${source:<gameId>}` for a
+     * Arguments. Placeholders: `${installDir}`, `${apkOutput}` (the hub's Android APK
+     * output folder, Settings → Directories; made before the step runs), and `${source:<gameId>}` for a
      * configured game file, `${sourceFolder:<gameId>}` for a folder holding its
      * files (a zip is unpacked into a temporary folder for the step and removed
      * after it; any other file stands for its own folder), `${tool:<id>}` for a
@@ -246,12 +251,34 @@ export const ProjectExtra = z.object({
   needs: z.array(z.string()).default([]),
   /** Tools only this part needs; the project's required tools are checked too. */
   tools: z.array(ToolRequirement).default([]),
+  /**
+   * Files the installation lacks for this part, from another package of the
+   * installed release (e.g. Tekken 3 Expanded's `-Android.zip`: its PC packages
+   * leave the Android build out). Downloaded and added before the steps, never
+   * replacing a file the installation has; skipped while `marker` exists.
+   */
+  addFiles: z
+    .object({
+      /** Case-insensitive regex of the release asset's name. */
+      assetPattern: z.string().min(1),
+      /**
+       * An add-on's part that runs the host's files (TMST's APK: Tekken 3 Expanded's
+       * Android build): the package of the host's installed release, added to the host.
+       */
+      host: z.boolean().default(false),
+      /** A file, relative to that install folder, that shows the files are there. */
+      marker: z.string().min(1).refine((p) => !p.split(/[\\/]/).includes('..') && !/^([a-zA-Z]:|[\\/])/.test(p), 'a path inside the folder')
+    })
+    .optional(),
   /** `run` and `pythonVenv` steps, run in the install folder in order. */
   steps: z
     .array(InstallStep)
     .min(1)
     .refine((steps) => steps.every((s) => s.type === 'run' || s.type === 'pythonVenv'), 'only run and pythonVenv steps'),
-  /** Glob patterns, relative to the install folder, of files that exist once it has been made. */
+  /**
+   * Glob patterns, relative to the install folder, of files that exist once it has been made;
+   * one starting with `${apkOutput}/` is looked for in the APK output folder instead.
+   */
   done: z.array(z.string()).min(1),
   /** Shown once it has been made, e.g. where to turn it on in the game. */
   doneNote: z.string().optional()
@@ -286,7 +313,8 @@ export const InstallConfig = z.object({
    * the output executable, `locateOutput` patterns and the scripts the steps run).
    * `version`: files read for the installed version, in order; `pattern` is a
    * regex whose first group is the version, e.g. `TMST_VERSION "([^"]+)"`.
-   * Without a match the hub tries the folder's git tags, else the version is unknown.
+   * Without a match the hub tries the folder's git tags, then a version at the end
+   * of the folder's name (`tekken3-expanded-1.6.0`), else the version is unknown.
    */
   detect: z
     .object({
@@ -371,6 +399,11 @@ export const ProjectArtwork = z.object({
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/)
     .default('#c8102e'),
+  /** Optional second color: the tile, card stripe and detail hero blend `accent` into it. */
+  accent2: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional(),
   /** Short text for the generated tile, e.g. `T3E`. */
   monogram: z.string().max(4).optional()
 })
@@ -474,6 +507,21 @@ export function allTools(install: InstallConfig | undefined): ToolRequirement[] 
   const out = new Map<string, ToolRequirement>()
   for (const t of [...(install?.tools ?? []), ...(install?.extras ?? []).flatMap((x) => x.tools)]) if (!out.has(t.id)) out.set(t.id, t)
   return [...out.values()]
+}
+
+/** The tool's detect command on `platform`, if it has one there. */
+export function toolDetect(tool: ToolRequirement, platform: OsPlatform): string | undefined {
+  return typeof tool.detect === 'string' ? tool.detect : tool.detect?.[platform]
+}
+
+/** Whether the hub can install the project on `platform` (Windows, macOS, Linux). */
+export function availableOn(p: ProjectDefinition, platform: string): boolean {
+  return !p.install || p.install.supportedPlatforms.includes(platform as OsPlatform)
+}
+
+/** `Windows`, `macOS`, `Linux`: an OS as people name it. */
+export function osName(platform: string): string {
+  return ({ win32: 'Windows', darwin: 'macOS', linux: 'Linux' } as Record<string, string>)[platform] ?? platform
 }
 
 /** The add-on host this project lives inside, if any (e.g. TMST inside Tekken 3 Expanded). */

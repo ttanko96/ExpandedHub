@@ -17,7 +17,8 @@ function defaults(): AppSettings {
       downloads: join(root, 'downloads'),
       installs: join(root, 'installs'),
       temp: join(root, 'temp'),
-      buildEnv: join(root, 'build-env')
+      buildEnv: join(root, 'build-env'),
+      apkOutput: join(root, 'apk')
     },
     advanced: { debug: false, demoMode: false },
     onboarding: { gameFilesPrompted: false },

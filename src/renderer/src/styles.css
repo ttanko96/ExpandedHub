@@ -380,8 +380,12 @@
   }
 }
 
-/* Dojo portraits: soft left and bottom edges, so hair or shoulders cut by the portrait's frame fade out. */
+/* Dojo portraits: soft left and bottom edges, so hair or shoulders cut by the portrait's frame fade out.
+   The game shows its 168 x 252 portraits with wide pixels (the arcade's 512-wide screen at 4:3), so they
+   are drawn 1.25 times as wide as their texels, as in the game; at 168 x 252 the faces look narrow. */
 .dojo-portrait {
+  aspect-ratio: 210 / 252;
+  object-fit: fill;
   -webkit-mask-image:
     linear-gradient(to right, transparent 0, #000 22%),
     linear-gradient(to top, transparent 0, #000 16%);

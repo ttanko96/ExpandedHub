@@ -11,6 +11,7 @@ import { log } from '../logger'
 import { paths } from '../paths'
 import type { InstalledService } from '../installed-service'
 import type { InstallPlanner } from '../install/planner'
+import { findMade, usesApkOutput } from '../install/planner'
 import { writeMarker } from '../install/detect-version'
 import { findOutputs, resolveScript, runScript } from '../install/run-script'
 import { envWithPath, findOnPath } from '../install/system-path'
@@ -22,6 +23,7 @@ import type { ToolsService } from '../install/tools-service'
 import type { UpdateService } from '../update-service'
 import { findChecksum, hashFile, sha256File } from './checksum'
 import { extractZip } from './extract-zip'
+import { extractArchive } from './extract-tar'
 import { downloadToFile, fetchText, HttpError } from './http-download'
 
 const MAX_PARALLEL = 2
@@ -303,14 +305,19 @@ export class OperationsService {
       if (tool) waitFor.push((await this.startTool(tool)).id)
     }
     const waitingFor = preflight.provisions.map((p) => p.name).join(', ')
+    // Files the installation lacks for the extra (the Android build): that package is downloaded first.
+    const add = extra ? await this.planner.addFilesAsset(project, extra.id) : null
+    if (add?.problem) throw new Error(add.problem)
+    const file: OperationFile = add?.asset ? { name: add.asset.name, url: add.asset.downloadUrl, size: add.asset.size } : { name: '', url: '', size: 0 }
     const now = new Date().toISOString()
-    const skip: OperationStepId[] = ['download', 'verify', 'extract']
+    const skip: OperationStepId[] = file.name ? ['verify'] : ['download', 'verify', 'extract']
     const op: Operation = {
       id: randomUUID(),
       projectId,
       projectName: project.name,
       kind: 'build',
       ...(extra ? { extraId: extra.id, extraName: extra.name } : {}),
+      ...(add?.asset ? { addInto: add.into } : {}),
       waitFor,
       version: rec.version,
       tag: rec.version.startsWith('v') ? rec.version : `v${rec.version}`,
@@ -320,13 +327,14 @@ export class OperationsService {
         label: STEP_LABELS[id],
         state: skip.includes(id) || (extra && id === 'finalize') ? 'skipped' : 'pending',
         ...(extra && id === 'build' ? { label: `Making ${extra.name}` } : {}),
-        ...(extra && id === 'configure' ? { label: 'Checking what was made' } : {})
+        ...(extra && id === 'configure' ? { label: 'Checking what was made' } : {}),
+        ...(extra && id === 'extract' ? { label: 'Adding missing files' } : {})
       })),
       message: waitFor.length ? `Waiting for ${waitingFor}…` : 'Waiting to start…',
-      file: { name: '', url: '', size: 0 },
+      file,
       checksumFile: null,
       received: 0,
-      total: 0,
+      total: file.size,
       speed: 0,
       etaSeconds: null,
       outputDir: null,
@@ -518,6 +526,39 @@ export class OperationsService {
 
     try {
       if (op.kind === 'build') {
+        if (op.file.name) {
+          // An extra's `addFiles`: its package, then only the files the installation lacks.
+          await fs.mkdir(dir, { recursive: true })
+          await this.download(op, dir, archive, part, signal, ua)
+          this.setStep(op, 'extract', 'active')
+          op.message = `Adding the files from ${op.file.name}…`
+          op.received = 0
+          await this.changed(op)
+          await fs.rm(tmpOut, { recursive: true, force: true })
+          try {
+            await extractZip({
+              archive,
+              destDir: tmpOut,
+              stripRoot: true,
+              signal,
+              log: (l) => void this.log(op, l),
+              onProgress: (d, t) => {
+                op.received = d
+                op.total = t
+                this.emit()
+              }
+            })
+            const into = op.addInto ?? op.installPath
+            if (!into) throw new Error('No install folder is known for this project')
+            const added = await addMissingFiles(tmpOut, into)
+            await this.log(op, `Added ${added} file(s) from ${op.file.name} to ${into}; files it had were kept`)
+          } finally {
+            await fs.rm(tmpOut, { recursive: true, force: true }).catch(() => {})
+          }
+          op.received = 0
+          op.total = 0
+          this.setStep(op, 'extract', 'done')
+        }
         await this.install(op, null, signal)
         op.status = 'completed'
         op.finishedAt = new Date().toISOString()
@@ -527,35 +568,7 @@ export class OperationsService {
       await fs.mkdir(dir, { recursive: true })
 
       // 1. Download -----------------------------------------------------------
-      this.setStep(op, 'download', 'active')
-      const done = await fs.stat(archive).then((s) => op.file.size > 0 && s.size === op.file.size, () => false)
-      if (done) {
-        await this.log(op, `Using the archive already on disk: ${archive}`)
-      } else {
-        await this.ensureSpace(dir, op.file.size)
-        op.message = op.received > 0 ? 'Resuming download…' : 'Downloading…'
-        await this.changed(op)
-        const meter = this.speedMeter(op)
-        await downloadToFile({
-          url: op.file.url,
-          partPath: part,
-          signal,
-          userAgent: ua,
-          log: (l) => void this.log(op, l),
-          onProgress: (p) => {
-            op.received = p.received
-            op.total = p.total
-            meter(p.received)
-            this.emit()
-          }
-        })
-        await fs.rm(archive, { force: true })
-        await fs.rename(part, archive)
-        await this.log(op, `Saved ${archive}`)
-      }
-      op.speed = 0
-      op.etaSeconds = null
-      this.setStep(op, 'download', 'done')
+      await this.download(op, dir, archive, part, signal, ua)
 
       // 2. Verify -------------------------------------------------------------
       if (op.kind === 'tool') {
@@ -612,7 +625,7 @@ export class OperationsService {
       op.received = 0
       await this.changed(op)
       await fs.rm(tmpOut, { recursive: true, force: true })
-      const { files } = await extractZip({
+      const { files } = await extractArchive({
         archive,
         destDir: tmpOut,
         stripRoot: true,
@@ -691,16 +704,52 @@ export class OperationsService {
     const target = join((await this.settings.get()).directories.installs, '_tools', safeName(`${tool.id}-${op.version}`))
     await fs.rm(target, { recursive: true, force: true })
     await fs.mkdir(dirname(target), { recursive: true })
-    await fs.cp(extracted, target, { recursive: true, force: true })
+    // verbatimSymlinks: links stay relative (Node.js's bin/npm), not pointing back into the download folder.
+    await fs.cp(extracted, target, { recursive: true, force: true, verbatimSymlinks: true })
     op.installPath = target
     const program = join(target, ...dl.executable.split(/[\\/]/))
     if (!(await fs.stat(program).then((st) => st.isFile(), () => false))) {
       throw new Error(`${dl.executable} was not found in the downloaded ${op.projectName}`)
     }
+    // A zip made on Windows keeps no execute bit: the program must run on Linux and macOS.
+    if (process.platform !== 'win32') await fs.chmod(program, 0o755)
     await this.tools.choose(tool, program)
     this.tools.clearCache()
     await this.log(op, `${op.projectName} ${op.version} is in ${target}; using ${program}`)
     this.setStep(op, 'finalize', 'done')
+  }
+
+  /** The operation's file into `archive` (resuming `part`), unless it is on disk already. */
+  private async download(op: Operation, dir: string, archive: string, part: string, signal: AbortSignal, ua: string): Promise<void> {
+    this.setStep(op, 'download', 'active')
+    const done = await fs.stat(archive).then((s) => op.file.size > 0 && s.size === op.file.size, () => false)
+    if (done) {
+      await this.log(op, `Using the archive already on disk: ${archive}`)
+    } else {
+      await this.ensureSpace(dir, op.file.size)
+      op.message = op.received > 0 ? 'Resuming download…' : 'Downloading…'
+      await this.changed(op)
+      const meter = this.speedMeter(op)
+      await downloadToFile({
+        url: op.file.url,
+        partPath: part,
+        signal,
+        userAgent: ua,
+        log: (l) => void this.log(op, l),
+        onProgress: (p) => {
+          op.received = p.received
+          op.total = p.total
+          meter(p.received)
+          this.emit()
+        }
+      })
+      await fs.rm(archive, { force: true })
+      await fs.rename(part, archive)
+      await this.log(op, `Saved ${archive}`)
+    }
+    op.speed = 0
+    op.etaSeconds = null
+    this.setStep(op, 'download', 'done')
   }
 
   /** Prepare → build (project scripts) → configure → finalize. */
@@ -722,13 +771,20 @@ export class OperationsService {
       await this.changed(op)
       await fs.mkdir(target, { recursive: true })
       // Merge over an existing install: new files replace old ones, user data (saves, settings) stays.
-      await fs.cp(extracted, target, { recursive: true, force: true })
+      // verbatimSymlinks: links stay relative (Node.js's bin/npm), not pointing back into the download folder.
+    await fs.cp(extracted, target, { recursive: true, force: true, verbatimSymlinks: true })
       await this.log(op, `Copied files into ${target}`)
     }
     this.setStep(op, 'prepare', 'done')
 
     // Build: Python environments and the project's own scripts, only with consent.
     const extra = op.extraId ? this.planner.extra(project, op.extraId) : null
+    const dirs = (await this.settings.get()).directories
+    // An Android APK goes to the hub's APK output folder: it must exist before the build writes into it.
+    if (usesApkOutput(extra?.steps ?? project.install.steps)) {
+      await fs.mkdir(dirs.apkOutput, { recursive: true })
+      await this.log(op, `APK output folder: ${dirs.apkOutput}`)
+    }
     const scripts = await this.planner.scripts(project, target, extra?.id)
     if (scripts.length === 0) this.setStep(op, 'build', 'skipped')
     else {
@@ -854,8 +910,11 @@ export class OperationsService {
       this.setStep(op, 'configure', 'active')
       op.message = 'Checking what was made…'
       await this.changed(op)
-      const made = await findOutputs(target, extra.done)
-      if (!made.length) throw new Error(`${extra.name} did not finish: ${extra.done.join(', ')} was not made. Retry continues where it stopped.`)
+      const made = await findMade(target, extra.done, dirs)
+      if (!made.length) {
+        const expected = extra.done.map((p) => p.replace('${apkOutput}', dirs.apkOutput)).join(', ')
+        throw new Error(`${extra.name} did not finish: ${expected} was not made. Retry continues where it stopped.`)
+      }
       await this.log(op, `Found ${made.slice(0, 5).join(', ')}`)
       this.setStep(op, 'configure', 'done')
       await this.log(op, `${extra.name} of ${project.name} made`)
@@ -1107,4 +1166,27 @@ export function lastErrorLine(tail: string[]): string | null {
     if (m) return m[1].trim()
   }
   return null
+}
+
+/**
+ * Copy every file of `from` that `to` does not have, keeping the folder layout;
+ * files `to` has are never replaced. Returns how many were added.
+ */
+export async function addMissingFiles(from: string, to: string): Promise<number> {
+  let added = 0
+  const walk = async (rel: string) => {
+    for (const e of await fs.readdir(join(from, rel), { withFileTypes: true })) {
+      const r = join(rel, e.name)
+      if (e.isDirectory()) await walk(r)
+      else if (e.isFile()) {
+        const dest = join(to, r)
+        if (await fs.stat(dest).then(() => true, () => false)) continue
+        await fs.mkdir(dirname(dest), { recursive: true })
+        await fs.copyFile(join(from, r), dest)
+        added++
+      }
+    }
+  }
+  await walk('')
+  return added
 }

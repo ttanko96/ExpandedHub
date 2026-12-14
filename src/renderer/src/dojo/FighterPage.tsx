@@ -102,7 +102,7 @@ export function FighterPage() {
             alt=""
             draggable={false}
             className={cx(
-              'dojo-portrait pointer-events-none absolute bottom-0 right-[340px] -z-10 h-[118%] w-auto animate-fade-in object-contain drop-shadow-[0_16px_30px_rgba(0,0,0,0.6)]',
+              'dojo-portrait pointer-events-none absolute bottom-0 right-[340px] -z-10 h-[118%] w-auto animate-fade-in drop-shadow-[0_16px_30px_rgba(0,0,0,0.6)]',
               // Lowered so the head stays inside the panel: Tag Tournament's portraits fill more of their frame.
               fighter.origin === 'ttt' ? 'translate-y-[22%]' : 'translate-y-[15%]'
             )}
@@ -386,7 +386,7 @@ function Mimics({ fighterName, mimics }: { fighterName: string; mimics: NonNulla
                 src={portraits[f.id]}
                 alt=""
                 draggable={false}
-                className="dojo-portrait pointer-events-none absolute -right-1 bottom-0 -z-10 h-[92%] w-auto object-contain"
+                className="dojo-portrait pointer-events-none absolute -right-1 bottom-0 -z-10 h-[92%] w-auto"
               />
             )}
             {portraits[f.id] && <span className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-2/3 bg-gradient-to-t from-ink-850 to-transparent" />}

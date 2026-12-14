@@ -123,6 +123,8 @@ export interface Preflight {
 export interface ExtraStatus {
   id: string
   done: boolean
+  /** The folder holding what was made (e.g. the APK output folder), when it has been made. */
+  folder?: string
 }
 
 /** One of a project's screenshots (`install.screenshots`), as a `expandedhub-media://` URL. */

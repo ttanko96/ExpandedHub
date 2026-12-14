@@ -69,15 +69,20 @@ export async function ensureVenv(opts: {
     ]
     let found: [string, string[]] | null = null
     for (const [file, pre] of candidates) {
-      if ((await probe(file, [...pre, '-c', supported], installDir)) === 0) {
+      // Debian and Ubuntu ship venv's ensurepip apart (python3-venv): a Python without it cannot make the environment.
+      if ((await probe(file, [...pre, '-c', isWin ? supported : `import venv, ensurepip; ${supported}`], installDir)) === 0) {
         found = [file, pre]
         break
       }
     }
     if (!found) {
       throw new Error(
-        `This project needs Python ${step.minVersion} to ${step.maxVersion} from python.org` +
-          (isWin ? ' (with the "py launcher" and "tcl/tk" options ticked)' : '') +
+        `This project needs Python ${step.minVersion} to ${step.maxVersion}` +
+          (isWin
+            ? ' from python.org (with the "py launcher" and "tcl/tk" options ticked)'
+            : process.platform === 'linux'
+              ? ' with venv, from your package manager (e.g. sudo apt install python3 python3-venv)'
+              : ' (e.g. brew install python@3.13)') +
           '. Install it, then click Retry.'
       )
     }

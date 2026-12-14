@@ -8,7 +8,7 @@ import { FIGHTERS, movesOf, ORIGIN_LABEL, rosterNumber } from './content'
 import { PortraitHint } from './PortraitHint'
 import { usePortraits } from './portraits'
 
-type Filter = 'all' | 't3' | 'ttt'
+type Filter = 'all' | DojoFighter['origin']
 type Sort = 'default' | 'az'
 
 const SORT_KEY = 'expandedhub.dojoSort'
@@ -19,6 +19,7 @@ function readSort(): Sort {
     return 'default'
   }
 }
+const ORIGIN_BADGE: Record<DojoFighter['origin'], string> = { t3: 'T3', ttt: 'TTT', t5dr: 'DR' }
 const count = (o: DojoFighter['origin']) => FIGHTERS.filter((f) => f.origin === o).length
 
 export function Roster() {
@@ -53,7 +54,8 @@ export function Roster() {
           options={[
             { id: 'all', label: <>All <span className="text-[12px] text-zinc-500">{FIGHTERS.length}</span></> },
             { id: 't3', label: <>Tekken 3 <span className="text-[12px] text-zinc-500">{count('t3')}</span></>, title: "Tekken 3's own cast" },
-            { id: 'ttt', label: <>Tag Tournament <span className="text-[12px] text-zinc-500">{count('ttt')}</span></>, title: 'Added by Tekken 3 Expanded' }
+            { id: 'ttt', label: <>Tag Tournament <span className="text-[12px] text-zinc-500">{count('ttt')}</span></>, title: 'Added by Tekken 3 Expanded' },
+            { id: 't5dr', label: <>Tekken 5 DR <span className="text-[12px] text-zinc-500">{count('t5dr')}</span></>, title: 'Added by Tekken 3 Expanded’s Tekken 5 DR Content add-on' }
           ]}
         />
         <div className="flex items-center gap-5">
@@ -120,7 +122,7 @@ function FighterCard({ fighter: f, index, portrait }: { fighter: DojoFighter; in
             src={portrait}
             alt=""
             draggable={false}
-            className="dojo-portrait pointer-events-none absolute -right-2 bottom-0 -z-10 h-[84%] w-auto origin-bottom object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.55)] transition-transform duration-500 ease-out group-hover:scale-[1.05]"
+            className="dojo-portrait pointer-events-none absolute -right-2 bottom-0 -z-10 h-[84%] w-auto origin-bottom drop-shadow-[0_10px_18px_rgba(0,0,0,0.55)] transition-transform duration-500 ease-out group-hover:scale-[1.05]"
           />
           <span className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-[55%] bg-gradient-to-t from-ink-850 via-ink-850/75 to-transparent" />
         </>
@@ -139,7 +141,7 @@ function FighterCard({ fighter: f, index, portrait }: { fighter: DojoFighter; in
           title={f.origin === 't3' ? "Tekken 3's own cast" : `${ORIGIN_LABEL[f.origin]}: added by Tekken 3 Expanded`}
           className="rounded bg-ink-900/80 px-1.5 py-0.5 font-display text-[11px] font-bold tracking-[0.14em] text-white"
         >
-          {f.origin === 't3' ? 'T3' : 'TTT'}
+          {ORIGIN_BADGE[f.origin]}
         </span>
       </div>
 

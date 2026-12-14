@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "projectId": "jarkins-addon",
+  "title": "Inside Jarkins",
+  "intro": "Jarkins adds a lab for reading a fight and costume packs for the roster to Tekken 3 Expanded. It installs beside TMST as its own add-on, and its switches are in the launcher's Mods page.",
+  "chapters": [
+    {
+      "title": "Input Display",
+      "icon": "gamepad",
+      "body": "In Practice, your last few inputs run along the bottom of the screen in the move list's own notation, so a dropped combo shows where it broke. Real matches stay as clean as they were.",
+      "keys": ["Launcher → Mods → Jarkins → Lab", "Restart the game after a change"]
+    },
+    {
+      "title": "Damage Readouts",
+      "icon": "swords",
+      "body": "A combo counter, the damage the combo did and the exact health the other fighter has left. They run in real matches too, and each readout has its own switch.",
+      "keys": ["Launcher → Mods → Jarkins → Lab", "Restart the game after a change"]
+    },
+    {
+      "title": "Fun Toggles",
+      "icon": "sparkles",
+      "body": "Four switches that change the fight itself: 1-hit K.O., a damage multiplier, a health multiplier and turbo. All are off until you turn them on, and menus and movies stay the game's own.",
+      "keys": ["Launcher → Mods → Jarkins → Fun Toggles", "Restart the game after a change"]
+    },
+    {
+      "title": "Skin Mods",
+      "icon": "layers",
+      "body": "New costumes for Jin, Julia and King, each pack with its own switch. They list as EXTRA COSTUME in the select screen's costume gallery, so the stock costumes stay as they were. The packs are written from your own disc at setup.",
+      "keys": ["L1 on the select screen opens the gallery", "Launcher → Mods → Jarkins → Skin Mods"]
+    },
+    {
+      "title": "Guest Costumes",
+      "icon": "users",
+      "body": "Sixteen packs for Kazuya, Devil, Angel, Roger, Alex and Tetsujin, Devil Kazuya and Dark Angel among them. A pack brings the guest's own model and textures, and answers to a key at the select screen.",
+      "keys": ["START on Kazuya, Devil, Angel (Angel: ○ too)", "✕ / ○ on Roger, Alex, Tetsujin", "L1 gallery → the pack's card"]
+    }
+  ]
+}
