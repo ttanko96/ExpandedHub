@@ -13,6 +13,9 @@ on:
       tag:
         description: Release tag to build and attach the AppImage to (e.g. v1.3.0)
         required: true
+      ref:
+        description: What to build, when not the tag itself (e.g. main, with a fix made after the release)
+        required: false
 
 permissions:
   contents: write
@@ -25,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ inputs.ref || env.TAG }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22

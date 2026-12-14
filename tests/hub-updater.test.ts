@@ -9,9 +9,9 @@ const asset = (name: string) => ({ name, size: 1, browser_download_url: `https:/
 describe('hub self-update', () => {
   it('picks the NSIS installer, not the zip or blockmap', () => {
     const list = [asset('ExpandedHub-0.2.0-win.zip'), asset('ExpandedHub-Setup-0.2.0.exe.blockmap'), asset('ExpandedHub-Setup-0.2.0.exe')]
-    expect(pickInstaller(list)?.name).toBe('ExpandedHub-Setup-0.2.0.exe')
+    expect(pickInstaller(list, 'win32', 'x64')?.name).toBe('ExpandedHub-Setup-0.2.0.exe')
   })
   it('returns null when the release has no installer', () => {
-    expect(pickInstaller([asset('ExpandedHub-0.2.0-win.zip')])).toBeNull()
+    expect(pickInstaller([asset('ExpandedHub-0.2.0-win.zip')], 'win32', 'x64')).toBeNull()
   })
 })
