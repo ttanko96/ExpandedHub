@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isAllowedExternalUrl, registerIpc } from './ipc/register'
 import { createServices } from './services'
+import { createDefaultDirectories } from './services/settings-service'
 import { setLinuxAutostart } from './services/linux-autostart'
 import { log, setDebug } from './services/logger'
 import { loadWindowState, trackWindowState } from './services/window-state'
@@ -140,6 +141,7 @@ if (!app.requestSingleInstanceLock()) {
       }
       return new Response('Not found', { status: 404 })
     })
+    await createDefaultDirectories().catch((err) => log('warn', 'Cannot create Hub data folders', err))
     await applySystemSettings()
     services.settings.onChange(() => void applySystemSettings())
     await services.operations.init()

@@ -1,3 +1,4 @@
+import { retryFileChange } from './file-retry'
 import { promises as fs } from 'node:fs'
 import { dirname } from 'node:path'
 
@@ -35,7 +36,7 @@ export class JsonStore<T> {
       const tmp = `${this.file}.${process.pid}.${++tmpCounter}.tmp`
       try {
         await fs.writeFile(tmp, JSON.stringify(value, null, 2), 'utf8')
-        await renameRetrying(tmp, this.file)
+        await retryFileChange(() => fs.rename(tmp, this.file))
       } catch (err) {
         await fs.rm(tmp, { force: true }).catch(() => {})
         throw err
@@ -53,20 +54,3 @@ export class JsonStore<T> {
 }
 
 let tmpCounter = 0
-
-/**
- * Windows refuses a rename onto a file that is open for a moment (an antivirus
- * or the search indexer reading it, another write finishing): EPERM, EACCES or
- * EBUSY. Those pass within milliseconds, so try again a few times.
- */
-async function renameRetrying(from: string, to: string): Promise<void> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await fs.rename(from, to)
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException).code
-      if (attempt >= 6 || (code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY')) throw err
-      await new Promise((r) => setTimeout(r, 15 * 2 ** attempt))
-    }
-  }
-}

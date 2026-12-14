@@ -3,10 +3,21 @@ import { isActive } from '@shared/operations'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { IpcChannels } from '@shared/ipc'
 import type { AppInfo, AppSettings, DeepPartial } from '@shared/types'
-import { promises as fs } from 'node:fs'
+import { constants, accessSync, promises as fs } from 'node:fs'
 import { dirname } from 'node:path'
 import type { Services } from '../services'
+import { defaultDirectories } from '../services/settings-service'
+import { paths } from '../services/paths'
 import { log, logFile } from '../services/logger'
+
+function defaultFoldersUnavailable(): boolean {
+  try {
+    for (const dir of Object.values(defaultDirectories())) accessSync(dir, constants.W_OK)
+    return false
+  } catch {
+    return true
+  }
+}
 
 /** Only these hosts may be opened from the renderer through `openExternal`. */
 const EXTERNAL_HOSTS = new Set([
@@ -68,6 +79,11 @@ export function registerIpc(services: Services): void {
       name: app.getName(),
       version: app.getVersion(),
       platform: process.platform,
+      defaultDirectories: defaultDirectories(),
+      defaultRoot: paths.defaultRoot(),
+      defaultFoldersUnavailable: defaultFoldersUnavailable(),
+      oneDriveRoots: ['OneDrive', 'OneDriveConsumer', 'OneDriveCommercial']
+        .map((key) => process.env[key]).filter((root): root is string => !!root),
       electron: process.versions.electron,
       userDataPath: app.getPath('userData')
     })

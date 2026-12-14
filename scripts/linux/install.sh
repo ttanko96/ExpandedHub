@@ -10,9 +10,18 @@ dest="$data/ExpandedHub"
 entry="$data/applications/expandedhub.desktop"
 icon="$data/icons/hicolor/512x512/apps/expandedhub.png"
 
+# Keep Data and any user-created folders across upgrades and uninstall.
+remove_runtime() {
+    [ ! -L "$dest" ] || { echo "Refusing to modify a linked installation directory."; exit 1; }
+    rm -rf -- "$dest"/{locales,resources}
+    rm -f -- "$dest"/{expandedhub,chrome-sandbox,chrome_crashpad_handler,chrome_100_percent.pak,chrome_200_percent.pak,icudtl.dat,libEGL.so,libGLESv2.so,libffmpeg.so,libvk_swiftshader.so,libvulkan.so.1,LICENSE.electron.txt,LICENSES.chromium.html,resources.pak,snapshot_blob.bin,v8_context_snapshot.bin,vk_swiftshader_icd.json}
+}
+
 if [ "$1" = "--uninstall" ]; then
-    rm -rf "$dest" "$entry" "$icon" "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/expandedhub.desktop"
-    echo "ExpandedHub removed. Your settings (~/.config/ExpandedHub) and installed projects (~/Documents/ExpandedHub) are kept."
+    remove_runtime
+    rmdir "$dest" 2>/dev/null || true
+    rm -f -- "$entry" "$icon" "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/expandedhub.desktop"
+    echo "ExpandedHub removed. Your settings and installed projects are kept."
     exit 0
 fi
 
@@ -22,9 +31,11 @@ if [ "$(uname -m)" != "x86_64" ]; then
 fi
 
 echo "Installing ExpandedHub into $dest ..."
-rm -rf "$dest"
+remove_runtime
 mkdir -p "$dest" "$(dirname "$entry")" "$(dirname "$icon")"
-cp -a "$here/app/." "$dest/"
+for item in "$here/app/"*; do
+    if [ "${item##*/}" != Data ]; then cp -a "$item" "$dest/"; fi
+done
 cp "$here/icon.png" "$icon"
 chmod 755 "$dest/expandedhub" "$dest/chrome_crashpad_handler" 2>/dev/null || true
 

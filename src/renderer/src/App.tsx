@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { InstallDialog } from './components/install/InstallDialog'
 import { ErrorBoundary } from './components/layout/ErrorBoundary'
 import { Footer } from './components/layout/Footer'
+import { FolderWarning } from './components/layout/FolderWarning'
 import { PageBackdrop } from './components/layout/PageBackdrop'
 import { Toaster } from './components/layout/Toaster'
 import { TopNav } from './components/layout/TopNav'
@@ -46,6 +47,7 @@ export function App() {
     <div className="flex h-full flex-col">
       <TopNav />
       <PageBackdrop />
+      <FolderWarning />
       <main className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
         <div className="relative flex-1">
         <ErrorBoundary resetKey={location.pathname}>

@@ -2,6 +2,7 @@ import { FolderOpen, KeyRound, Moon, RotateCw, Sun } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { AppInfo, AppSettings, TokenValidation } from '@shared/types'
+import { inOneDrive, localReplacements } from '@shared/onedrive'
 import { GameFilesList } from '../components/install/GameFilesList'
 import { PageHeader } from '../components/layout/PageHeader'
 import { Button } from '../components/ui/Button'
@@ -108,6 +109,8 @@ function General({ s, save }: SectionProps) {
 }
 
 function Directories({ s, save }: SectionProps) {
+  const info = useHub((state) => state.appInfo)
+  const replacements = info && localReplacements(s.directories, info)
   const rows: [keyof AppSettings['directories'], string, string][] = [
     ['downloads', 'Downloads', 'Release archives and their extracted files'],
     ['installs', 'Installations', 'Where installed projects live'],
@@ -120,11 +123,40 @@ function Directories({ s, save }: SectionProps) {
     if (chosen) save({ directories: { [key]: chosen } })
   }
   return (
-    <Card title="Directories" note="Changes apply to new operations; running downloads keep their folder.">
+    <Card title="Directories" note="Changes apply to new operations. Running downloads keep their folder.">
+      {rows.some(([key]) => inOneDrive(s.directories[key], info)) && (
+        <div className="my-3 rounded-lg bg-amber-500/10 p-4 text-sm text-amber-300">
+          <p>OneDrive sync can interrupt downloads and builds. Choose local folders on any drive.
+            Changing folders leaves existing files in place. Installed games still update in their original folders.</p>
+          {replacements && !info?.defaultFoldersUnavailable && Object.keys(replacements).length > 0 && (
+            <div className="mt-3">
+              <Button size="sm" variant="secondary" onClick={() => save({ directories: replacements })}>
+                Use local defaults for OneDrive folders
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+      {info && (
+        <div className="my-3 rounded-lg bg-ink-800 p-4 text-sm text-zinc-300">
+          <div>Hub data folder</div>
+          <code className="selectable block break-all py-2 text-xs">{info.defaultRoot}</code>
+          {info.defaultFoldersUnavailable ? (
+            <p className="text-amber-300">The Hub could not access its data folders. Choose writable folders below.</p>
+          ) : rows.some(([key]) => s.directories[key] !== info.defaultDirectories[key]) && (
+            <>
+              <p className="mb-2">Reset all five paths for future operations. Existing files stay in place and installed games still update there.</p>
+              <Button size="sm" variant="secondary" onClick={() => save({ directories: info.defaultDirectories })}>
+                Use Hub defaults
+              </Button>
+            </>
+          )}
+        </div>
+      )}
       {rows.map(([key, label, hint]) => {
         const path = s.directories[key]
         return (
-          <Row key={key} label={label} hint={hint}>
+          <Row key={key} label={inOneDrive(path, info) ? label + ' (OneDrive)' : label} hint={hint}>
             <div className="flex items-center gap-2">
               <code className="selectable max-w-[380px] truncate rounded-md bg-ink-800 px-2.5 py-1.5 text-[12.5px] text-zinc-300" title={path}>
                 {path}

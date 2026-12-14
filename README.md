@@ -33,12 +33,17 @@ releases page.
 and installs the new version, then restarts the hub.
 
 **Uninstalling:** remove **ExpandedHub** in Windows **Settings → Apps → Installed apps**.
-Your downloads and installed projects in `Documents\ExpandedHub` are kept; delete that folder
-by hand if you no longer need it.
+Your downloads and installed projects are kept. Check **Settings → Directories** for their locations before uninstalling.
+
+**OneDrive on Windows:** If sync interrupts installation, open **Settings → Directories**
+and choose **Use local defaults for OneDrive folders**. A second drive is optional.
+Upgrades preserve saved paths, including older `Documents\ExpandedHub` folders.
+Choose **Use Hub defaults** to reset all five locations to the Hub's `Data` folder.
+Changing defaults leaves files where they are. Existing games still update in place.
 
 | What | Location |
 | --- | --- |
-| Downloads, installed projects, build tools | `Documents\ExpandedHub` (changeable in Settings) |
+| Downloads, installed projects, build tools | `Data` beside the Hub executable or AppImage, or in the project root during development |
 | Settings and cache | `%APPDATA%\ExpandedHub` |
 | Logs | `%APPDATA%\ExpandedHub\logs` (Settings → Advanced → Open logs folder) |
 

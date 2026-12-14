@@ -14,8 +14,9 @@ starts with --no-sandbox instead.
 Try it without installing:   ./app/expandedhub --no-sandbox
 
 Remove:   ./install.sh --uninstall
-  (keeps your settings in ~/.config/ExpandedHub and your installed projects
-  in ~/Documents/ExpandedHub)
+  Use the 1.3.1 or newer uninstall script to keep the Data folder.
+  New installs use ~/.local/share/ExpandedHub/Data by default.
+  Existing projects stay in their original locations.
 
 On Linux the hub installs each project's Linux version. Projects made for
 Windows only show "Not available for Linux". Python, FFmpeg and the tools

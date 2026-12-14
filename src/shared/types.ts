@@ -224,6 +224,10 @@ export interface DojoPortraits {
 export type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] }
 
 export interface AppInfo {
+  defaultRoot: string
+  defaultFoldersUnavailable: boolean
+  defaultDirectories: AppSettings['directories']
+  oneDriveRoots: string[]
   name: string
   version: string
   platform: NodeJS.Platform

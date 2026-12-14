@@ -1,9 +1,11 @@
 import { app } from 'electron'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
-/** Documents/ExpandedHub: downloads, installs and the build environment by default. */
+/** In development use the project, never node_modules/electron. AppImage mounts are read-only. */
 function defaultRoot(): string {
-  return join(app.getPath('documents'), app.getName())
+  if (!app.isPackaged) return join(app.getAppPath(), 'Data')
+  const image = process.platform === 'linux' && process.env.APPIMAGE
+  return join(dirname(image || app.getPath('exe')), 'Data')
 }
 
 /** Central place for every filesystem location the app uses. */

@@ -1,3 +1,4 @@
+import { retryFileChange } from '../file-retry'
 import { app } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
@@ -48,7 +49,9 @@ function hintFor(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err)
   const code = (err as NodeJS.ErrnoException)?.code
   if (code === 'ENOSPC' || /not enough free space/i.test(msg)) return 'Free up disk space or choose another download folder in Settings → Directories, then retry.'
-  if (code === 'EACCES' || code === 'EPERM') return 'The download folder is not writable. Choose another folder in Settings → Directories.'
+  if (code === 'EACCES' || code === 'EPERM' || code === 'EBUSY') {
+    return 'Close the game and any apps using its files, then retry. Check write access and OneDrive sync in Settings → Directories.'
+  }
   if (err instanceof HttpError && err.status === 404) return 'The file is no longer in the release. Refresh the Mods page and try again.'
   if (err instanceof HttpError && (err.status === 403 || err.status === 429)) return 'GitHub is limiting downloads right now. Wait a few minutes, then resume.'
   if (/checksum/i.test(msg)) return 'The downloaded file was damaged. Retry downloads it again from scratch.'
@@ -534,7 +537,7 @@ export class OperationsService {
           op.message = `Adding the files from ${op.file.name}…`
           op.received = 0
           await this.changed(op)
-          await fs.rm(tmpOut, { recursive: true, force: true })
+          await retryFileChange(() => fs.rm(tmpOut, { recursive: true, force: true }))
           try {
             await extractZip({
               archive,
@@ -589,7 +592,7 @@ export class OperationsService {
           this.emit()
         })
         if (actual !== expected) {
-          await fs.rm(archive, { force: true })
+          await retryFileChange(() => fs.rm(archive, { force: true }))
           throw new Error(`Checksum mismatch: expected ${expected.slice(0, 12)}…, got ${actual.slice(0, 12)}…`)
         }
         await this.log(op, `${algorithm.toUpperCase()} verified (${actual})`)
@@ -611,7 +614,7 @@ export class OperationsService {
             this.emit()
           })
           if (actual !== expected) {
-            await fs.rm(archive, { force: true })
+            await retryFileChange(() => fs.rm(archive, { force: true }))
             throw new Error(`Checksum mismatch: expected ${expected.slice(0, 12)}…, got ${actual.slice(0, 12)}…`)
           }
           await this.log(op, `SHA-256 verified (${actual})`)
@@ -624,7 +627,7 @@ export class OperationsService {
       op.message = 'Extracting files…'
       op.received = 0
       await this.changed(op)
-      await fs.rm(tmpOut, { recursive: true, force: true })
+      await retryFileChange(() => fs.rm(tmpOut, { recursive: true, force: true }))
       const { files } = await extractArchive({
         archive,
         destDir: tmpOut,
@@ -637,8 +640,8 @@ export class OperationsService {
           this.emit()
         }
       })
-      await fs.rm(outDir, { recursive: true, force: true })
-      await fs.rename(tmpOut, outDir)
+      await retryFileChange(() => fs.rm(outDir, { recursive: true, force: true }))
+      await retryFileChange(() => fs.rename(tmpOut, outDir))
       await this.log(op, `Extracted ${files} files to ${outDir}`)
       this.setStep(op, 'extract', 'done')
 
@@ -702,10 +705,10 @@ export class OperationsService {
     const dl = tool?.provision?.[process.platform as 'win32']
     if (!tool || !dl) throw new Error(`${op.projectName} is no longer in the registry. Remove this operation and install again.`)
     const target = join((await this.settings.get()).directories.installs, '_tools', safeName(`${tool.id}-${op.version}`))
-    await fs.rm(target, { recursive: true, force: true })
+    await retryFileChange(() => fs.rm(target, { recursive: true, force: true }))
     await fs.mkdir(dirname(target), { recursive: true })
     // verbatimSymlinks: links stay relative (Node.js's bin/npm), not pointing back into the download folder.
-    await fs.cp(extracted, target, { recursive: true, force: true, verbatimSymlinks: true })
+    await retryFileChange(() => fs.cp(extracted, target, { recursive: true, force: true, verbatimSymlinks: true }))
     op.installPath = target
     const program = join(target, ...dl.executable.split(/[\\/]/))
     if (!(await fs.stat(program).then((st) => st.isFile(), () => false))) {
@@ -743,8 +746,8 @@ export class OperationsService {
           this.emit()
         }
       })
-      await fs.rm(archive, { force: true })
-      await fs.rename(part, archive)
+      await retryFileChange(() => fs.rm(archive, { force: true }))
+      await retryFileChange(() => fs.rename(part, archive))
       await this.log(op, `Saved ${archive}`)
     }
     op.speed = 0
@@ -772,7 +775,7 @@ export class OperationsService {
       await fs.mkdir(target, { recursive: true })
       // Merge over an existing install: new files replace old ones, user data (saves, settings) stays.
       // verbatimSymlinks: links stay relative (Node.js's bin/npm), not pointing back into the download folder.
-    await fs.cp(extracted, target, { recursive: true, force: true, verbatimSymlinks: true })
+    await retryFileChange(() => fs.cp(extracted, target, { recursive: true, force: true, verbatimSymlinks: true }))
       await this.log(op, `Copied files into ${target}`)
     }
     this.setStep(op, 'prepare', 'done')
@@ -865,7 +868,7 @@ export class OperationsService {
             if (!/\.zip$/i.test(f.file)) continue
             op.message = `${sc.label}: unpacking ${basename(f.file)}…`
             await this.changed(op)
-            await fs.rm(f.folder, { recursive: true, force: true })
+            await retryFileChange(() => fs.rm(f.folder, { recursive: true, force: true }))
             unpacked.push(f.folder)
             const { files } = await extractZip({ archive: f.file, destDir: f.folder, stripRoot: false, signal, log: (l) => void this.log(op, l), onProgress: () => {} })
             await this.log(op, `Unpacked ${files} files of ${f.file} into ${f.folder}`)

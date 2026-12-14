@@ -1,11 +1,26 @@
 import { app } from 'electron'
+import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import type { AppSettings, DeepPartial } from '@shared/types'
 import { JsonStore } from './json-store'
 import { paths } from './paths'
 
-function defaults(): AppSettings {
+export function defaultDirectories(): AppSettings['directories'] {
   const root = paths.defaultRoot()
+  return {
+    downloads: join(root, 'downloads'),
+    installs: join(root, 'installs'),
+    temp: join(root, 'temp'),
+    buildEnv: join(root, 'build-env'),
+    apkOutput: join(root, 'apk')
+  }
+}
+
+export async function createDefaultDirectories(): Promise<void> {
+  await Promise.all(Object.values(defaultDirectories()).map((dir) => fs.mkdir(dir, { recursive: true })))
+}
+
+function defaults(): AppSettings {
   return {
     general: {
       theme: 'dark',
@@ -13,13 +28,7 @@ function defaults(): AppSettings {
       autoCheckUpdates: true,
       checkIntervalMinutes: 60
     },
-    directories: {
-      downloads: join(root, 'downloads'),
-      installs: join(root, 'installs'),
-      temp: join(root, 'temp'),
-      buildEnv: join(root, 'build-env'),
-      apkOutput: join(root, 'apk')
-    },
+    directories: defaultDirectories(),
     advanced: { debug: false, demoMode: false },
     onboarding: { gameFilesPrompted: false },
     dojo: { portraits: true }

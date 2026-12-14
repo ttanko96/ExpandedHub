@@ -2,6 +2,7 @@ import { AlertTriangle, CheckCircle2, Link2, Lock, X } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Preflight } from '@shared/install'
+import { inOneDrive } from '@shared/onedrive'
 import { formatVersion, versionLabel } from '@shared/status'
 import { cx, formatBytes } from '../../lib/format'
 import { useHub } from '../../store/hub-store'
@@ -17,7 +18,7 @@ import { ToolRow } from './ToolRow'
  * user presses Install here.
  */
 export function InstallDialog() {
-  const { installFor, installMode, installExtra, installVersion, openInstall, projects, states, sources } = useHub()
+  const { installFor, installMode, installExtra, installVersion, openInstall, projects, states, sources, settings, appInfo } = useHub()
   // An earlier release chosen under Other versions, instead of the latest (the store keeps it only for installs).
   const version = installVersion
   const extraId = installMode === 'extra' ? installExtra : null
@@ -62,6 +63,10 @@ export function InstallDialog() {
 
   if (!project) return null
   const close = () => openInstall(null)
+  const dirs = settings?.directories
+  const syncedTarget = inOneDrive(pre?.installPath, appInfo)
+  const syncedWork = dirs && [dirs.temp, dirs.buildEnv, !building ? dirs.downloads : null, extraId ? dirs.apkOutput : null]
+    .some((path) => inOneDrive(path, appInfo))
   const isUpdate = !building && !version && state?.status === 'update-available'
   const verb = extraId ? 'Make' : building ? 'Build' : isUpdate ? 'Update' : version ? 'Install an earlier version' : 'Install'
   const needsConsent = (pre?.scripts.length ?? 0) > 0
@@ -106,6 +111,14 @@ export function InstallDialog() {
           {!pre && !error && <div className="py-10 text-center text-[14px] text-zinc-500">Checking requirements…</div>}
           {pre && (
             <div className="flex flex-col gap-5">
+              {(syncedTarget || syncedWork) && (
+                <div className="rounded-lg bg-amber-500/10 p-3 text-sm text-amber-300">
+                  {syncedTarget ? 'This project is in a OneDrive folder.' : 'A working folder appears to be in OneDrive.'}
+                  {' '}Sync can interrupt file changes. Use local folders for new installs.
+                  {syncedTarget && state?.installed && ' Changing defaults will leave this installation in OneDrive.'}
+                  {' '}<button className="underline" onClick={() => { close(); navigate('/settings?section=directories') }}>Review folders</button>
+                </div>
+              )}
               <Block title="What happens">
                 <ul className="flex flex-col gap-1.5 text-[13.5px] text-zinc-300">
                   {pre.extra ? (
