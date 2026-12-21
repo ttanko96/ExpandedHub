@@ -1,4 +1,4 @@
-import { ArrowLeft, Bug, CheckCircle2, FolderSearch, FolderX, History, MessageSquarePlus, Sparkles, Star, ExternalLink, FileArchive, FolderOpen, GitCommit, Github, Hammer, Link2, Lock, Play, Square, Trash2, Wrench } from 'lucide-react'
+import { ArrowLeft, Bug, CheckCircle2, FolderSearch, FolderX, History, MessageSquarePlus, Sparkles, Star, ExternalLink, FileArchive, FolderOpen, GitCommit, Github, Hammer, Link2, Lock, Play, Square, Trash2, TriangleAlert, Wrench } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { ExtraStatus, ProjectStorage, Screenshot, ToolStatus } from '@shared/install'
 import { ScreenshotCarousel } from '../components/ui/ScreenshotCarousel'
@@ -12,7 +12,7 @@ import { VersionsDialog } from '../components/mods/VersionsDialog'
 import { SourceRow } from '../components/install/SourceRow'
 import { resolveDownload } from '@shared/assets'
 import type { ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { availableOn, isInstallable, osName, type InstallStep, type InstallStrategy } from '@shared/registry-schema'
 import { projectActions } from '../components/mods/actions'
 import { VersionLine } from '../components/mods/VersionLine'
@@ -20,9 +20,10 @@ import { Button } from '../components/ui/Button'
 import { Label } from '../components/ui/Label'
 import { ProjectTile } from '../components/ui/ProjectTile'
 import { SimpleMarkdown } from '../components/ui/SimpleMarkdown'
-import { ListingBadge, StatusBadge } from '../components/ui/StatusBadge'
+import { ListingBadge, RemovalBadge, StatusBadge } from '../components/ui/StatusBadge'
 import { cx, formatBytes, relativeTime, shortDate } from '../lib/format'
 import { STATUS_META } from '../lib/status-meta'
+import { removalNeeded, removalText } from '../lib/addon-conflicts'
 import { formatVersion, versionLabel } from '@shared/status'
 import { useHub } from '../store/hub-store'
 
@@ -64,6 +65,14 @@ export function ModDetailPage() {
   const running = id ? runningIds.includes(id) : false
   const [storage, setStorage] = useState<ProjectStorage | null>(null)
   const [removing, setRemoving] = useState(false)
+  // Remove on an incompatible add-on's card opens this page with ?remove=1: straight to Uninstall.
+  const [params, setParams] = useSearchParams()
+  const installedHere = Boolean(state?.installed)
+  useEffect(() => {
+    if (params.get('remove') !== '1') return
+    if (installedHere) setRemoving(true)
+    setParams({}, { replace: true })
+  }, [params, installedHere, setParams])
   const [reporting, setReporting] = useState(false)
   const [versionsOpen, setVersionsOpen] = useState(false)
   const loadStorage = useCallback(() => {
@@ -126,6 +135,12 @@ export function ModDetailPage() {
       Other versions
     </Button>
   )
+  // Compatibility: this add-on has to go, or add-ons of this host have to go before its update or build.
+  const removal = removalNeeded(project, projects, states)
+  const toRemove = projects
+    .filter((p) => p.install?.installInto?.project === project.id)
+    .map((p) => removalNeeded(p, projects, states))
+    .filter((c): c is NonNullable<typeof c> => c !== null)
   const deps = (install?.dependsOn ?? []).map((d) => ({ id: d, project: projects.find((p) => p.id === d), state: states[d] }))
 
   return (
@@ -150,7 +165,7 @@ export function ModDetailPage() {
               {project.comingSoon ? (
                 <ListingBadge kind="coming-soon" accent={project.artwork.accent} />
               ) : installable ? (
-                <StatusBadge status={status} />
+                removal ? <RemovalBadge /> : <StatusBadge status={status} />
               ) : (
                 <ListingBadge kind={available ? 'manual' : 'unavailable'} os={osName(platform)} />
               )}
@@ -226,7 +241,7 @@ export function ModDetailPage() {
                     </Button>
                   )}
                   {versionsButton}
-                  <Button size="sm" variant="ghost" icon={<Trash2 size={14} />} onClick={() => setRemoving(true)} className="hover:text-tekken-400">
+                  <Button size="sm" variant={removal ? 'danger' : 'ghost'} icon={<Trash2 size={14} />} onClick={() => setRemoving(true)} className={removal ? undefined : 'hover:text-tekken-400'}>
                     Uninstall
                   </Button>
                 </div>
@@ -235,6 +250,48 @@ export function ModDetailPage() {
           </div>
         </div>
       </section>
+
+      {(removal || toRemove.length > 0) && (
+        <div className="mx-auto max-w-[1280px] px-8 pt-6">
+          <div className="conflict-card relative flex items-start gap-3 rounded-2xl p-5">
+            <TriangleAlert size={20} className="mt-0.5 shrink-0 text-tekken-400" />
+            <div className="min-w-0 flex-1 text-[14px] leading-relaxed">
+              {removal ? (
+                <>
+                  <div className="font-display text-[16px] font-bold uppercase tracking-[0.06em] text-tekken-400">{removalText(removal)}</div>
+                  <p className="mt-1 text-zinc-300">
+                    {removal.note ? `The reason: ${removal.note}. ` : ''}
+                    With it installed, {removal.hostName}&apos;s build stops. Uninstall it, then install it again once a version made for {removal.hostName} {removal.hostVersion} is out.
+                  </p>
+                </>
+              ) : (
+                toRemove.map((c) => (
+                  <div key={c.addonId} className="[&+&]:mt-3">
+                    <div className="font-display text-[16px] font-bold uppercase tracking-[0.06em] text-tekken-400">
+                      Remove {c.addonName} {c.beforeUpdate ? 'before updating' : 'first'}
+                    </div>
+                    <p className="mt-1 text-zinc-300">
+                      {c.addonName} {c.addonVersion} does not work with {c.hostName} {c.hostVersion}
+                      {c.note ? `: ${c.note}` : ''}. With it installed, the build stops.
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+            {removal ? (
+              <Button variant="danger" icon={<Trash2 size={15} />} onClick={() => setRemoving(true)}>
+                Uninstall
+              </Button>
+            ) : (
+              toRemove.length === 1 && (
+                <Button variant="danger" icon={<Trash2 size={15} />} onClick={() => navigate(`/mods/${toRemove[0].addonId}?remove=1`)}>
+                  Remove {toRemove[0].addonName}
+                </Button>
+              )
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="mx-auto grid max-w-[1280px] grid-cols-[1fr_380px] gap-6 px-8 py-8">
         <div className="flex min-w-0 flex-col gap-6">

@@ -1,4 +1,5 @@
 import { promises as fs } from 'node:fs'
+import { addonConflict, conflictText, hostConflicts } from '@shared/addon-compat'
 import { dirname, join } from 'node:path'
 import { resolveDownload } from '@shared/assets'
 import { sourceFit } from '@shared/source-fit'
@@ -270,6 +271,17 @@ export class InstallPlanner {
       })
     )
     for (const d of dependencies) if (!d.installed) blockers.push(`Install ${d.name} first.`)
+
+    // Add-on versions known to break this version of the project they go into (registry `incompatible`).
+    const allProjects = (await this.registry.get()).projects
+    const installedVersions = Object.fromEntries(Object.entries(installedAll).map(([id, r]) => [id, r.version]))
+    const targetVersion = opts.buildOnly ? installedAll[projectId]?.version : release?.version
+    if (!extra) {
+      for (const c of hostConflicts(allProjects, project, targetVersion, installedVersions)) warnings.push(conflictText(c, 'host'))
+      const hostDef = project.install.installInto ? allProjects.find((p) => p.id === project.install.installInto!.project) : undefined
+      const asAddon = hostDef ? addonConflict(project, targetVersion, hostDef, installedVersions[hostDef.id]) : null
+      if (asAddon) warnings.push(conflictText(asAddon, 'addon'))
+    }
 
     // A folder that is gone (moved, deleted, a drive not connected): building there, or updating a folder
     // the user linked, would only make a broken copy. A hub install is simply installed there again.

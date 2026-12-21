@@ -1,9 +1,10 @@
-import { retryFileChange } from '../file-retry'
+import { moveDirectory, retryFileChange } from '../file-retry'
 import { app } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { resolveDownload } from '@shared/assets'
+import { conflictText, hostConflicts, type AddonConflict } from '@shared/addon-compat'
 import type { Operation, OperationFile, OperationStep, OperationStepId } from '@shared/operations'
 import type { InstalledRecord } from '@shared/types'
 import { isActive } from '@shared/operations'
@@ -641,7 +642,7 @@ export class OperationsService {
         }
       })
       await retryFileChange(() => fs.rm(outDir, { recursive: true, force: true }))
-      await retryFileChange(() => fs.rename(tmpOut, outDir))
+      await moveDirectory(tmpOut, outDir, { log: (l) => void this.log(op, l) })
       await this.log(op, `Extracted ${files} files to ${outDir}`)
       this.setStep(op, 'extract', 'done')
 
@@ -679,6 +680,11 @@ export class OperationsService {
         op.status = 'failed'
         op.error = msg
         op.hint = hintFor(err)
+        // A build that stopped with an add-on installed that is known not to work with this version.
+        if (op.steps.some((s) => s.state === 'active' && (s.id === 'build' || s.id === 'prepare'))) {
+          const conflicts = await this.addonConflicts(op).catch(() => [])
+          if (conflicts.length) op.hint = conflicts.map((c) => conflictText(c, 'host')).join(' ')
+        }
         op.finishedAt = new Date().toISOString()
         op.message = 'Failed'
         for (const s of op.steps) if (s.state === 'active') s.state = 'failed'
@@ -691,6 +697,26 @@ export class OperationsService {
       await this.changed(op)
       this.pump()
     }
+  }
+
+  /**
+   * The installed add-ons (this operation's own project at the version it installs
+   * included) that the registry marks as not working with the version of the
+   * project they go into that this operation builds.
+   */
+  private async addonConflicts(op: Operation): Promise<AddonConflict[]> {
+    const projects = (await this.registry.get()).projects
+    const project = projects.find((p) => p.id === op.projectId)
+    if (!project?.install) return []
+    const installed = await this.installed.all()
+    const hostId = project.install.installInto?.project ?? project.id
+    const host = projects.find((p) => p.id === hostId)
+    if (!host) return []
+    const versions: Record<string, string | null | undefined> = Object.fromEntries(
+      Object.entries(installed).map(([id, r]) => [id, r.version])
+    )
+    if (op.kind !== 'build') versions[op.projectId] = op.version
+    return hostConflicts(projects, host, versions[hostId], versions)
   }
 
   /**

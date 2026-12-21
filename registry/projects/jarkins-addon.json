@@ -55,6 +55,13 @@
       "project": "tekken3-expanded",
       "subdir": "addons/jarkins"
     },
+    "incompatible": [
+      {
+        "upTo": "0.3.1",
+        "hostFrom": "1.6.5",
+        "note": "its setup writes changes made for 1.6.0 into the game's own source (src/tekken3_ttt1_roster.c), which 1.6.5 reorganised, so the game no longer compiles (call to undeclared function 'select_guest')"
+      }
+    ],
     "detect": {
       "markers": ["addon.cmake", "setup/jarkins_setup.py"],
       "version": [{ "file": "addon.cmake", "pattern": "set\\(JARKINS_VERSION \"([^\"]+)\"\\)" }]

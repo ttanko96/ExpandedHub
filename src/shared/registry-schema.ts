@@ -308,6 +308,16 @@ export const InstallConfig = z.object({
    */
   installInto: z.object({ project: z.string(), subdir: z.string() }).optional(),
   /**
+   * An add-on's versions known not to work with newer versions of the project it
+   * goes into (`installInto.project`): add-on versions `upTo` (inclusive) break
+   * the host from `hostFrom` (inclusive) on, e.g. its setup patches source files
+   * that version changed. The hub only warns: before updating or building the
+   * host, before installing the add-on, and when such a build fails.
+   */
+  incompatible: z
+    .array(z.object({ upTo: z.string().min(1), hostFrom: z.string().min(1), note: z.string().min(1).optional() }))
+    .default([]),
+  /**
    * Recognising an installation the user already has (Browse… on the Mods page).
    * `markers`: globs relative to the folder, one of which must exist (default:
    * the output executable, `locateOutput` patterns and the scripts the steps run).

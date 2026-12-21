@@ -1,4 +1,4 @@
-import { Bug, CheckCircle2, ExternalLink, FolderSearch, FolderX, Github, Hammer, Link2, Square, Star, Tag } from 'lucide-react'
+import { Bug, CheckCircle2, ExternalLink, FolderSearch, FolderX, Github, Hammer, Link2, Square, Star, Tag, Trash2, TriangleAlert } from 'lucide-react'
 import { isActive } from '@shared/operations'
 import { useHub } from '../../store/hub-store'
 import { percent, ProgressBar, transferLine } from '../downloads/progress'
@@ -7,10 +7,11 @@ import { availableOn, hostProjectId, isInstallable, osName, type ProjectDefiniti
 import type { ProjectState } from '@shared/types'
 import { cx, formatCount, relativeTime, shortDate } from '../../lib/format'
 import { STATUS_META } from '../../lib/status-meta'
+import { removalText, useAddonsToRemove, useRemovalNeeded } from '../../lib/addon-conflicts'
 import { Button, IconButton } from '../ui/Button'
 import { Label } from '../ui/Label'
 import { ProjectTile } from '../ui/ProjectTile'
-import { ListingBadge, StatusBadge } from '../ui/StatusBadge'
+import { ListingBadge, RemovalBadge, StatusBadge } from '../ui/StatusBadge'
 import { Trailer } from '../ui/Trailer'
 import { projectActions } from './actions'
 import { VersionLine } from './VersionLine'
@@ -43,6 +44,10 @@ function ReleasedCard({ project, state, index, addon }: { project: ProjectDefini
   const status = state?.status ?? 'not-installed'
   const meta = STATUS_META[status]
   const hasUpdate = status === 'update-available'
+  // An installed add-on that does not work with its host's (new) version: red, like an update is green.
+  const removal = useRemovalNeeded(project)
+  // A host whose update or build such an add-on would stop.
+  const blockers = useAddonsToRemove(project)
   const op = useHub((s) => s.operations.find((o) => o.projectId === project.id))
   const running = useHub((s) => s.running.includes(project.id))
   const activeOp = op && isActive(op) ? op : null
@@ -54,17 +59,23 @@ function ReleasedCard({ project, state, index, addon }: { project: ProjectDefini
       className={cx(
         'group relative grid cursor-pointer grid-cols-[auto_1fr_auto] gap-6 overflow-hidden rounded-2xl border p-5 transition-[border-color,background-color,transform] duration-200 hover:-translate-y-px',
         addon && 'p-4',
-        hasUpdate ? 'update-card' : 'animate-fade-up border-line/[0.06] bg-ink-850 hover:border-line/[0.12] hover:bg-ink-800'
+        removal ? 'conflict-card' : hasUpdate ? 'update-card' : 'animate-fade-up border-line/[0.06] bg-ink-850 hover:border-line/[0.12] hover:bg-ink-800'
       )}
     >
       {/* accent line on the left edge */}
       <span
         className={cx(
           'absolute inset-y-5 left-0 w-[3px] rounded-r-full transition-opacity',
-          hasUpdate ? 'opacity-100 shadow-[0_0_12px_rgba(52,211,153,0.8)]' : 'opacity-0 group-hover:opacity-100'
+          removal
+            ? 'opacity-100 shadow-[0_0_12px_rgba(239,59,79,0.85)]'
+            : hasUpdate
+              ? 'opacity-100 shadow-[0_0_12px_rgba(52,211,153,0.8)]'
+              : 'opacity-0 group-hover:opacity-100'
         )}
         style={{
-          background: hasUpdate
+          background: removal
+            ? '#ef3b4f'
+            : hasUpdate
             ? '#34d399'
             : `linear-gradient(180deg, ${project.artwork.accent}, ${project.artwork.accent2 ?? project.artwork.accent})`
         }}
@@ -78,6 +89,7 @@ function ReleasedCard({ project, state, index, addon }: { project: ProjectDefini
             {project.name}
           </h2>
           {hasUpdate && <Label kind="update" text="Update" />}
+          {removal && <Label kind="conflict" text="Incompatible" hint={removalText(removal)} />}
         </div>
         <div className="mt-1.5 flex items-center gap-2 text-[13px] text-zinc-500">
           <span>
@@ -137,8 +149,28 @@ function ReleasedCard({ project, state, index, addon }: { project: ProjectDefini
 
       <div className="flex w-[260px] flex-col items-end justify-between gap-4 border-l border-line/[0.05] pl-6">
         <div className="flex flex-col items-end gap-2">
-          {installable ? <StatusBadge status={status} /> : <ListingBadge kind={available ? 'manual' : 'unavailable'} os={osName(platform)} />}
+          {removal ? <RemovalBadge /> : installable ? <StatusBadge status={status} /> : <ListingBadge kind={available ? 'manual' : 'unavailable'} os={osName(platform)} />}
           <VersionLine state={state} />
+          {removal && (
+            <div className="flex max-w-[240px] items-start gap-1.5 text-right text-[12px] font-semibold leading-snug text-tekken-400">
+              <TriangleAlert size={13} className="mt-px shrink-0" />
+              <span>{removalText(removal)}</span>
+            </div>
+          )}
+          {blockers.map((b) => (
+            <button
+              key={b.addonId}
+              onClick={(e) => {
+                e.stopPropagation()
+                navigate(`/mods/${b.addonId}`)
+              }}
+              className="flex max-w-[240px] items-start gap-1.5 text-right text-[12px] font-semibold leading-snug text-tekken-400 transition-colors hover:text-tekken-500"
+              title={`${b.addonName} ${b.addonVersion} does not work with ${b.hostName} ${b.hostVersion}${b.note ? `: ${b.note}` : ''}. Its build stops with it installed.`}
+            >
+              <TriangleAlert size={13} className="mt-px shrink-0" />
+              <span>Remove {b.addonName} first: it does not work with {b.hostVersion}</span>
+            </button>
+          ))}
           <div className="flex items-center gap-1.5 text-[12px] text-zinc-500">
             <Tag size={12} />
             {state?.latest
@@ -218,6 +250,16 @@ function ReleasedCard({ project, state, index, addon }: { project: ProjectDefini
               onClick={() => projectActions.primary(project)}
             >
               {meta.action}
+            </Button>
+          ) : removal ? (
+            <Button
+              variant="danger"
+              className="min-w-[132px]"
+              icon={<Trash2 size={15} />}
+              title={`${removalText(removal)}${removal.note ? ` (${removal.note})` : ''} Install it again once a version made for ${removal.hostName} ${removal.hostVersion} is out.`}
+              onClick={() => navigate(`/mods/${project.id}?remove=1`)}
+            >
+              Remove
             </Button>
           ) : hostId && state?.installed ? (
             <span
