@@ -64,7 +64,7 @@ export interface Moveset {
 /**
  * The move lists a fighter can be played with (or those of the fighter they borrow from): the game
  * they come from first, then for Tekken 3's cast the Tag Tournament moveset of Tekken 3 Expanded's
- * MOVESET card (and, for Jin and Paul, its Tekken 5 DR one).
+ * MOVESET card (and, for Jin, Paul and King, its Tekken 5 DR one).
  */
 export function movesetsOf(f: DojoFighter): Moveset[] {
   const owner = f.movesFrom ?? f.id

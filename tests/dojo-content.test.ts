@@ -92,8 +92,8 @@ describe('dojo move lists', () => {
     expect(drawable).toBeGreaterThan(3000)
   })
 
-  it("give Jin and Paul their Tekken 5 DR moveset, Tekken 3 Expanded's third MOVESET choice, and Devil Jin his own", () => {
-    expect(lists.filter((l) => l.game === 't5dr').map((l) => l.fighter).sort()).toEqual(['devil-jin', 'jin', 'paul'])
+  it("give Jin, Paul and King their Tekken 5 DR moveset, Tekken 3 Expanded's third MOVESET choice, and Devil Jin his own", () => {
+    expect(lists.filter((l) => l.game === 't5dr').map((l) => l.fighter).sort()).toEqual(['devil-jin', 'jin', 'king', 'paul'])
   })
 
   it('give the TTT moveset to the 18 fighters with a MOVESET card in Tekken 3 Expanded', () => {
