@@ -1,4 +1,5 @@
 import { createReadStream, createWriteStream, promises as fs } from 'node:fs'
+import { moveDirectory, retryFileChange } from '../file-retry'
 import { dirname, resolve, sep } from 'node:path'
 import { Transform } from 'node:stream'
 import { createGunzip } from 'node:zlib'
@@ -213,10 +214,10 @@ export async function extractTarGz(opts: Parameters<typeof extractZip>[0]): Prom
     if (top.length === 1 && top[0].isDirectory()) {
       opts.log(`Stripping top-level folder "${top[0].name}"`)
       const moved = `${root}.strip`
-      await fs.rm(moved, { recursive: true, force: true })
-      await fs.rename(resolve(root, top[0].name), moved)
-      await fs.rm(root, { recursive: true, force: true })
-      await fs.rename(moved, root)
+      await retryFileChange(() => fs.rm(moved, { recursive: true, force: true }))
+      await moveDirectory(resolve(root, top[0].name), moved, { log: opts.log })
+      await retryFileChange(() => fs.rm(root, { recursive: true, force: true }))
+      await moveDirectory(moved, root, { log: opts.log })
     }
   }
   return { files }
